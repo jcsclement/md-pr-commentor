@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-004 |
-| **Status** | draft |
+| **Status** | approved |
 | **Branch** | — |
 | **PR** | — |
 | **Priority** | P2 |
@@ -12,7 +12,7 @@
 | **Stage** | feature line · depends on WO-003 |
 | **Areas** | `backend/app/api/prs.py` · `backend/app/providers/` · `frontend/src/markdown/` · `e2e/` · `docs/apis/` |
 | **Drafted by / on** | agent (setup session) · 2026-11-22 |
-| **Approved by / on** | — |
+| **Approved by / on** | product owner, in chat · 2026-11-22 |
 
 ## 1. Goal
 

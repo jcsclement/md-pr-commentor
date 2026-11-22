@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-005 |
-| **Status** | draft |
+| **Status** | approved |
 | **Branch** | — |
 | **PR** | — |
 | **Priority** | P1 |
@@ -12,7 +12,7 @@
 | **Stage** | feature line · depends on WO-003 (images: WO-004) |
 | **Areas** | `backend/app/providers/` · `backend/app/api/comments.py` (new) · `frontend/src/markdown/selection.ts` (new) · `frontend/src/components/` · `e2e/` · `docs/apis/` |
 | **Drafted by / on** | agent (setup session) · 2026-11-22 |
-| **Approved by / on** | — |
+| **Approved by / on** | product owner, in chat · 2026-11-22 |
 
 ## 1. Goal
 

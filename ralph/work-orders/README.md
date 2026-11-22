@@ -13,12 +13,12 @@ or PR is created (`wo-dashboard.ps1 --record` fills in PRs it finds for a record
 | Id | Title | Feature | Size | Status | Open questions |
 |---|---|---|---|---|---|
 | [WO-001](WO-001-walking-skeleton.md) | Walking skeleton: FastAPI + React three-pane shell, provider interface, observability, API docs, Ralph setup | 1, 3 | S | in-review | none |
-| [WO-002](WO-002-open-pr-list-md-files.md) | Open a PR from its link and list its changed Markdown files (left pane), with the e2e harness | 2, 4 | M | draft | none |
-| [WO-003](WO-003-render-md-at-head.md) | Render the selected Markdown file at PR head (middle pane), with source-line mapping and changed-line markers | 5 | M | draft | none |
-| [WO-004](WO-004-relative-images-and-links.md) | Relative images and links in the rendered file work, including private repositories | 5, 6 | S | draft | none |
-| [WO-005](WO-005-comment-on-selection.md) | Select text or an image in the rendered file and post a comment to the PR on GitHub | 6, 7, 8 | M | draft | none |
-| [WO-006](WO-006-load-existing-comments.md) | Load the PR's existing review comments on the selected Markdown file into the right pane | 7, 8 | M | draft | none |
-| [WO-007](WO-007-reply-edit-delete.md) | Reply to review threads, and edit or delete your own comments | 7, 8 | S | draft | none |
+| [WO-002](WO-002-open-pr-list-md-files.md) | Open a PR from its link and list its changed Markdown files (left pane), with the e2e harness | 2, 4 | M | approved | none |
+| [WO-003](WO-003-render-md-at-head.md) | Render the selected Markdown file at PR head (middle pane), with source-line mapping and changed-line markers | 5 | M | approved | none |
+| [WO-004](WO-004-relative-images-and-links.md) | Relative images and links in the rendered file work, including private repositories | 5, 6 | S | approved | none |
+| [WO-005](WO-005-comment-on-selection.md) | Select text or an image in the rendered file and post a comment to the PR on GitHub | 6, 7, 8 | M | approved | none |
+| [WO-006](WO-006-load-existing-comments.md) | Load the PR's existing review comments on the selected Markdown file into the right pane | 7, 8 | M | approved | none |
+| [WO-007](WO-007-reply-edit-delete.md) | Reply to review threads, and edit or delete your own comments | 7, 8 | S | approved | none |
 
 Features (product owner, 2026-11-22): 1 web app · 2 PR link input · 3 three-pane layout · 4 left pane lists changed
 `.md` files · 5 middle pane renders the selected file read-only · 6 select text or an image and comment · 7 comments in

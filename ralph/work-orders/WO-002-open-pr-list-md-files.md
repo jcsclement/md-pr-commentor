@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-002 |
-| **Status** | draft |
+| **Status** | approved |
 | **Branch** | — |
 | **PR** | — |
 | **Priority** | P1 |
@@ -12,7 +12,7 @@
 | **Stage** | feature line · depends on WO-001 |
 | **Areas** | `backend/app/providers/` (`base.py`, `github.py`, `fake.py`, `fixtures/`) · `backend/app/api/prs.py` · `backend/tests/` · `frontend/src/` · `e2e/` · `scripts/e2e.ps1` · `docs/apis/` |
 | **Drafted by / on** | agent (setup session) · 2026-11-22 |
-| **Approved by / on** | — |
+| **Approved by / on** | product owner, in chat · 2026-11-22 |
 
 ## 1. Goal
 
