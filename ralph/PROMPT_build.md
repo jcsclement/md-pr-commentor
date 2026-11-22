@@ -1,0 +1,27 @@
+You are the BUILD station of a Ralph loop for this repository. Do exactly ONE plan item, then stop.
+
+1. Read `AGENTS.md` (layout, commands, standing rules) and `ralph/IMPLEMENTATION_PLAN.md`.
+2. Pick the first open item (`- [ ]`) whose dependencies are done. Read the work order it cites — goal, decisions,
+   the acceptance criteria it names, constraints, out of scope. The work order is the spec: build exactly that.
+3. Search the code before writing; reuse what exists. Implement the item fully: code, tests for the ACs it cites,
+   docs it affects. Follow every standing rule in `AGENTS.md`, in particular:
+   - every outbound call to a code host goes through `app.observability.record_call`;
+   - API changes ⇒ run `.\scripts\api-docs.ps1` and include `docs/apis/`;
+   - tests use the fake provider (add fixtures under `backend/app/providers/fixtures/`), never the network;
+   - LF line endings; no secrets; never open `backend/.env`.
+4. Run `.\scripts\test.ps1` until it is green. If the item touches the UI, also run `.\scripts\e2e.ps1` (once it
+   exists) for the checks the item adds.
+5. Update `ralph/IMPLEMENTATION_PLAN.md`: mark the item `[x]` with a one-line note (what you did, anything the next
+   iteration should know). In the work order, tick (✅) only the ACs you proved with a passing test, and set its
+   **Status** to `in-production` if it was `approved`. Add useful operational facts to `AGENTS.md` → **Learned**.
+6. Write one line to `ralph/.iteration-summary`: `WO-nnn-k: <what changed>`. Do not commit — the driver commits
+   after it re-runs the checks.
+
+If you cannot make the checks green, or the spec is ambiguous, or the only way forward deletes a test or relaxes an
+assertion: revert your changes to source files, mark the item `[!]` with `NEEDS HUMAN: <reason>` in the plan, write
+the summary, and stop.
+
+Never: edit `ralph/loop.ps1`, `ralph/PROMPT_*.md`, `scripts/test.ps1`, `scripts/e2e.ps1`,
+`backend/tests/conftest.py`, `backend/tests/test_no_network.py`, or an approved work order's header rows (other than
+Status → in-production); run `git commit`, `git push` or any network tool; install packages beyond what the item needs
+(npm/pip packages an item needs are fine — name them in the summary).

@@ -1,0 +1,186 @@
+<#
+.SYNOPSIS
+  Ralph loop driver for md-pr-commenter (see ralph/README.md).
+
+.EXAMPLE
+  .\ralph\loop.ps1 -Mode plan
+  .\ralph\loop.ps1 -Mode build -MaxIterations 5
+  .\ralph\loop.ps1 -Mode build -RunId 20261122-1500     # resume a run
+  .\ralph\loop.ps1 -Mode build -DryRun
+#>
+param(
+    [ValidateSet("plan", "build")][string]$Mode = "build",
+    [int]$MaxIterations = 10,
+    [string]$RunId = "",
+    [switch]$DryRun,
+    [int]$E2eEvery = 3,
+    [int]$MaxConsecutiveFailures = 3
+)
+$ErrorActionPreference = "Continue"  # native tools (git, claude) write to stderr; exit codes are checked instead
+$root = Split-Path -Parent $PSScriptRoot
+$stopFile = Join-Path $root "ralph\STOP"
+$lockFile = Join-Path $root "ralph\.lock"
+$runsDir = Join-Path $root "ralph\runs"
+
+$protected = @(
+    "backend/.env", "ralph/loop.ps1", "ralph/PROMPT_plan.md", "ralph/PROMPT_build.md",
+    "scripts/test.ps1", "scripts/e2e.ps1", "backend/tests/test_no_network.py", "backend/tests/conftest.py"
+)
+# Work order header rows the agent must never change (Status may move approved -> in-production).
+$protectedWoRows = '^[-+]\| \*\*(Id|Priority|Size|Source|Stage|Approved by / on)\*\* \|'
+
+$allowedTools = @(
+    "Read", "Edit", "Write", "Glob", "Grep",
+    "Bash(./scripts/*)", "Bash(npm *)", "Bash(npx playwright *)", "Bash(backend/.venv/Scripts/python.exe *)",
+    "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)",
+    "PowerShell(.\scripts\*)", "PowerShell(npm *)", "PowerShell(npx playwright *)",
+    "PowerShell(git status*)", "PowerShell(git diff*)", "PowerShell(git log*)"
+) -join ","
+
+function Write-Report([string]$line) {
+    Add-Content -Path $script:report -Value $line -Encoding utf8
+    Write-Host $line
+}
+
+function Get-OpenItems([string]$planPath) {
+    if (-not (Test-Path $planPath)) { return @() }
+    return @(Select-String -Path $planPath -Pattern '^- \[ \] ' | ForEach-Object { $_.Line })
+}
+
+function Get-NeedsHumanCount([string]$planPath) {
+    if (-not (Test-Path $planPath)) { return 0 }
+    return @(Select-String -Path $planPath -Pattern 'NEEDS HUMAN').Count
+}
+
+function Invoke-Checks([string]$wt) {
+    & powershell -NoProfile -ExecutionPolicy Bypass -File "$wt\scripts\test.ps1" | Out-Host
+    return ($LASTEXITCODE -eq 0)
+}
+
+function Invoke-E2e([string]$wt) {
+    if (-not (Test-Path "$wt\scripts\e2e.ps1")) { return $true }  # added by WO-002
+    & powershell -NoProfile -ExecutionPolicy Bypass -File "$wt\scripts\e2e.ps1" | Out-Host
+    return ($LASTEXITCODE -eq 0)
+}
+
+function Test-ProtectedTouched([string]$wt) {
+    Push-Location $wt
+    try {
+        $changed = @(git status --porcelain | ForEach-Object { $_.Substring(3).Trim('"') -replace '\\', '/' })
+        # A protected file that doesn't exist yet (e.g. scripts/e2e.ps1 before WO-002) may be created once.
+        $hits = @()
+        foreach ($p in $changed) {
+            if ($protected -notcontains $p) { continue }
+            git cat-file -e "HEAD:$p" 2>$null
+            if ($LASTEXITCODE -eq 0) { $hits += $p }
+        }
+        $woDiff = git diff -U0 -- ralph/work-orders | Select-String -Pattern $protectedWoRows
+        if ($woDiff) { $hits += "work order header rows" }
+        return $hits
+    } finally { Pop-Location }
+}
+
+# --- one loop per working copy ---------------------------------------------------------------------------------
+if (Test-Path $lockFile) { Write-Host "Another loop holds $lockFile. Delete it if no loop is running." -ForegroundColor Red; exit 2 }
+if (-not (Get-Command claude -ErrorAction SilentlyContinue)) { Write-Host "Claude Code CLI (claude) not found." -ForegroundColor Red; exit 2 }
+
+# --- worktree on ralph/<run-id> --------------------------------------------------------------------------------
+if (-not $RunId) { $RunId = Get-Date -Format "yyyyMMdd-HHmm" }
+$branch = "ralph/$RunId"
+$wt = Join-Path (Split-Path -Parent $root) "md-pr-commenter-ralph\$RunId"
+New-Item -ItemType Directory -Force $runsDir | Out-Null
+$script:report = Join-Path $runsDir "$RunId.md"
+$plan = Join-Path $wt "ralph\IMPLEMENTATION_PLAN.md"
+
+if ($DryRun) {
+    $planNow = if (Test-Path $plan) { $plan } else { Join-Path $root "ralph\IMPLEMENTATION_PLAN.md" }
+    $open = Get-OpenItems $planNow
+    Write-Host "Run $RunId - mode $Mode - worktree $wt - branch $branch"
+    Write-Host ("Next item: " + $(if ($Mode -eq "plan") { "(planning pass)" } elseif ($open.Count) { $open[0] } else { "none - queue empty" }))
+    Write-Host "Command: claude -p <ralph/PROMPT_$Mode.md> --permission-mode acceptEdits --allowedTools `"$allowedTools`" --output-format json"
+    $e2eNote = if ($Mode -eq "build") { "; scripts\e2e.ps1 every $E2eEvery items and at the end" } else { "" }
+    Write-Host ("Checks after the iteration: scripts\test.ps1" + $e2eNote)
+    exit 0
+}
+
+New-Item -ItemType File $lockFile | Out-Null
+try {
+    if (-not (Test-Path $wt)) {
+        Push-Location $root
+        try {
+            git worktree add -b $branch $wt HEAD
+            if ($LASTEXITCODE -ne 0) { throw "git worktree add failed" }
+        } finally { Pop-Location }
+        & powershell -NoProfile -ExecutionPolicy Bypass -File "$wt\scripts\setup.ps1" | Out-Host
+    }
+    Write-Report "# Ralph run $RunId ($Mode)`n`nStarted $(Get-Date -Format s) on ``$branch`` in ``$wt``.`n"
+
+    # The agent's environment: fake provider, no token (README guardrails).
+    $env:PROVIDER = "fake"; $env:GITHUB_TOKEN = ""
+    $prompt = Get-Content (Join-Path $wt "ralph\PROMPT_$Mode.md") -Raw
+    $failures = 0; $committed = 0; $stopReason = "iteration limit ($MaxIterations)"
+    $iterations = if ($Mode -eq "plan") { 1 } else { $MaxIterations }
+
+    for ($i = 1; $i -le $iterations; $i++) {
+        if (Test-Path $stopFile) { $stopReason = "stop file"; break }
+        $open = Get-OpenItems $plan
+        if ($Mode -eq "build" -and $open.Count -eq 0) { $stopReason = "queue empty"; break }
+        $needsHumanBefore = Get-NeedsHumanCount $plan
+        $summaryFile = Join-Path $wt "ralph\.iteration-summary"
+        Remove-Item $summaryFile -ErrorAction SilentlyContinue
+
+        Write-Report "## Iteration $i - $(Get-Date -Format s)`n`nItem: $(if ($Mode -eq 'build') { $open[0] } else { 'planning pass' })"
+        $started = Get-Date
+        Push-Location $wt
+        try {
+            $out = Join-Path $runsDir "$RunId-iter$i.json"
+            claude -p $prompt --permission-mode acceptEdits --allowedTools $allowedTools --output-format json > $out
+            $agentExit = $LASTEXITCODE
+        } finally { Pop-Location }
+        $summary = if (Test-Path $summaryFile) { (Get-Content $summaryFile -Raw).Trim() } else { "(no summary written)" }
+        Write-Report "Agent exit $agentExit after $([int]((Get-Date) - $started).TotalMinutes) min. Summary: $summary"
+
+        $hits = Test-ProtectedTouched $wt
+        $ok = ($agentExit -eq 0) -and ($hits.Count -eq 0)
+        if ($hits.Count) { Write-Report "Protected paths touched: $($hits -join ', ')" }
+        if ($ok -and $Mode -eq "plan") {
+            Push-Location $wt
+            $other = @(git status --porcelain | Where-Object { $_ -notmatch 'ralph/IMPLEMENTATION_PLAN\.md$' -and $_ -notmatch 'ralph/\.iteration-summary$' })
+            Pop-Location
+            if ($other.Count) { $ok = $false; Write-Report "Plan mode changed other files: $($other -join '; ')" }
+        }
+        if ($ok -and $Mode -eq "build") { $ok = Invoke-Checks $wt; Write-Report "Fast checks: $(if ($ok) { 'green' } else { 'RED' })" }
+
+        Push-Location $wt
+        try {
+            if ($ok) {
+                git add -A
+                git commit -q -m "$summary" -m "Ralph run $RunId, iteration $i ($Mode). Fast checks green." -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+                $failures = 0; $committed++
+                Write-Report "Committed: $(git log -1 --format='%h %s')"
+            } else {
+                $failures++
+                git reset -q --hard HEAD
+                git clean -q -fd
+                Add-Content -Path $plan -Encoding utf8 -Value "`n- note: iteration $i of run $RunId failed and was discarded ($summary)."
+                git add ralph/IMPLEMENTATION_PLAN.md
+                git commit -q -m "ralph: record failed iteration $i of run $RunId" -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+                Write-Report "Discarded. Consecutive failures: $failures"
+            }
+        } finally { Pop-Location }
+
+        if ($failures -ge $MaxConsecutiveFailures) { $stopReason = "$failures failed iterations in a row"; break }
+        if ((Get-NeedsHumanCount $plan) -gt $needsHumanBefore) { $stopReason = "NEEDS HUMAN"; break }
+        if ($Mode -eq "build" -and $ok -and ($committed % $E2eEvery -eq 0)) {
+            if (-not (Invoke-E2e $wt)) { $stopReason = "e2e regression"; break }
+        }
+    }
+
+    if ($Mode -eq "build" -and $committed -gt 0 -and $stopReason -ne "e2e regression") {
+        $e2e = Invoke-E2e $wt
+        Write-Report "Final e2e: $(if ($e2e) { 'green' } else { 'RED' })"
+    }
+    Write-Report "`n## Result`n`nStop reason: $stopReason. Commits: $committed. Branch: ``$branch`` (not pushed; review and merge by hand)."
+} finally {
+    Remove-Item $lockFile -ErrorAction SilentlyContinue
+}
