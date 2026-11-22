@@ -1,6 +1,6 @@
 # Work order dashboard
 
-Generated 2026-11-22 23:09 UTC by `scripts/wo_dashboard.py` (offline: work order files only). Do not edit by hand; re-run `.\scripts\wo-dashboard.ps1`. Source of truth for the mapping: each work order's **Branch** and **PR** rows.
+Generated 2026-11-22 23:09 UTC by `scripts/wo_dashboard.py`. Do not edit by hand; re-run `.\scripts\wo-dashboard.ps1`. Source of truth for the mapping: each work order's **Branch** and **PR** rows.
 
 **6 draft · 1 in-review** · 7 work orders
 
@@ -20,7 +20,7 @@ Generated 2026-11-22 23:09 UTC by `scripts/wo_dashboard.py` (offline: work order
 
 | WO | Branch | Ahead of main | Last commit | PR | PR state | Review | CI | Lead time |
 |---|---|---|---|---|---|---|---|---|
-| WO-001 | `main` | — | — | — | — | — | — | 0 d open |
+| WO-001 | `main` | 0 | 2026-11-22 90ffe98 Walking skeleton, Ralph loop setup and feature work orders (WO-001..WO-007) | — | — | — | — | 0 d open |
 | WO-002 | — | — | — | — | — | — | — | — |
 | WO-003 | — | — | — | — | — | — | — | — |
 | WO-004 | — | — | — | — | — | — | — | — |
