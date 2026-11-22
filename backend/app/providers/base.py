@@ -36,6 +36,27 @@ class PullRequestRef:
     number: int
 
 
+@dataclass(frozen=True)
+class PullRequest:
+    number: int
+    title: str
+    state: str  # "open" | "closed" | "merged"
+    author: str
+    base_sha: str
+    head_sha: str
+    html_url: str
+
+
+@dataclass(frozen=True)
+class ChangedFile:
+    path: str
+    previous_path: str | None
+    status: str  # "added" | "modified" | "renamed" | "removed"
+    additions: int
+    deletions: int
+    patch: str | None
+
+
 class CodeHostProvider(ABC):
     #: short provider name, used in observability records ("github", "fake", ...)
     name: str
@@ -43,3 +64,11 @@ class CodeHostProvider(ABC):
     @abstractmethod
     def parse_url(self, url: str) -> PullRequestRef:
         """Turn a pull request link into a reference; raise ProviderError(422, 'invalid_pr_url', ...) if it isn't one."""
+
+    @abstractmethod
+    def get_pull_request(self, ref: PullRequestRef) -> PullRequest:
+        """Fetch PR metadata. Raises ProviderError on failure."""
+
+    @abstractmethod
+    def list_changed_files(self, ref: PullRequestRef) -> tuple[list[ChangedFile], bool]:
+        """Return (files, truncated). truncated=True when GitHub capped the list at 3000."""

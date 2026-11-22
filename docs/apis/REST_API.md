@@ -11,6 +11,7 @@ Errors use one envelope: `{"error": {"code": "...", "message": "..."}}`.
 |---|---|---|
 | `GET` | `/api/health` | Liveness, provider in use and whether a token is set |
 | `GET` | `/api/observability/calls` | Recent recorded calls, newest first |
+| `GET` | `/api/prs` | Load a PR and list its changed Markdown files |
 
 ### `GET /api/health`
 
@@ -31,6 +32,18 @@ Recent recorded calls, newest first
 
 - **422** Validation Error: `HTTPValidationError`
 
+### `GET /api/prs`
+
+Load a PR and list its changed Markdown files
+
+| Parameter | In | Type | Required |
+|---|---|---|---|
+| `url` | query | string | True |
+
+- **200** Successful Response: `PROut`
+
+- **422** Validation Error: `HTTPValidationError`
+
 ## Schemas
 
 ### CallRecordOut
@@ -48,6 +61,16 @@ Recent recorded calls, newest first
 | `rate_limit_remaining` | integer | null | True |
 | `error` | string | null | True |
 
+### ChangedFileOut
+
+| Field | Type | Required |
+|---|---|---|
+| `path` | string | True |
+| `previous_path` | string | null | True |
+| `status` | string | True |
+| `additions` | integer | True |
+| `deletions` | integer | True |
+
 ### HTTPValidationError
 
 | Field | Type | Required |
@@ -62,6 +85,20 @@ Recent recorded calls, newest first
 | `version` | string | True |
 | `provider` | string | True |
 | `token_configured` | boolean | True |
+
+### PROut
+
+| Field | Type | Required |
+|---|---|---|
+| `number` | integer | True |
+| `title` | string | True |
+| `state` | string | True |
+| `author` | string | True |
+| `base_sha` | string | True |
+| `head_sha` | string | True |
+| `html_url` | string | True |
+| `markdown_files` | list[ChangedFileOut] | True |
+| `truncated` | boolean | True |
 
 ### ValidationError
 

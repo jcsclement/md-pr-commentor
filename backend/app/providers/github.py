@@ -8,9 +8,12 @@ import httpx
 
 from app.observability import record_call
 
-from .base import CodeHostProvider, ProviderError, PullRequestRef
+from .base import ChangedFile, CodeHostProvider, PullRequest, ProviderError, PullRequestRef
 
 _PR_URL = re.compile(r"^https?://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)(?:[/?#].*)?$")
+
+_ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"
+_ROUTE_FILES = "/repos/{owner}/{repo}/pulls/{number}/files"
 
 
 class GitHubProvider(CodeHostProvider):
@@ -29,6 +32,69 @@ class GitHubProvider(CodeHostProvider):
         if not m:
             raise ProviderError(422, "invalid_pr_url", "Not a GitHub pull request link (https://github.com/owner/repo/pull/123).")
         return PullRequestRef(m.group(1), m.group(2), int(m.group(3)))
+
+    def get_pull_request(self, ref: PullRequestRef) -> PullRequest:
+        path_params = {"owner": ref.owner, "repo": ref.repo, "number": ref.number}
+        try:
+            resp = self._request("GET", _ROUTE_PR, path_params)
+        except httpx.RequestError as exc:
+            raise ProviderError(502, "github_unreachable", f"Could not reach GitHub: {type(exc).__name__}.") from exc
+        self._raise_for_status(resp)
+        data = resp.json()
+        state = "merged" if data.get("merged") else data["state"]
+        return PullRequest(
+            number=data["number"],
+            title=data["title"],
+            state=state,
+            author=data["user"]["login"],
+            base_sha=data["base"]["sha"],
+            head_sha=data["head"]["sha"],
+            html_url=data["html_url"],
+        )
+
+    def list_changed_files(self, ref: PullRequestRef) -> tuple[list[ChangedFile], bool]:
+        path_params = {"owner": ref.owner, "repo": ref.repo, "number": ref.number}
+        files: list[ChangedFile] = []
+        page = 1
+        while True:
+            try:
+                resp = self._request("GET", _ROUTE_FILES, path_params, params={"per_page": 100, "page": page})
+            except httpx.RequestError as exc:
+                raise ProviderError(502, "github_unreachable", f"Could not reach GitHub: {type(exc).__name__}.") from exc
+            self._raise_for_status(resp)
+            page_files = resp.json()
+            if not page_files:
+                break
+            for f in page_files:
+                files.append(ChangedFile(
+                    path=f["filename"],
+                    previous_path=f.get("previous_filename"),
+                    status=f["status"],
+                    additions=f["additions"],
+                    deletions=f["deletions"],
+                    patch=f.get("patch"),
+                ))
+            if len(page_files) < 100:
+                break
+            if len(files) >= 3000:
+                return files[:3000], True
+            page += 1
+        return files, len(files) >= 3000
+
+    def _raise_for_status(self, resp: httpx.Response) -> None:
+        if resp.status_code == 200:
+            return
+        if resp.status_code == 401:
+            raise ProviderError(502, "github_auth_failed", "GitHub returned 401 Unauthorized — check your GITHUB_TOKEN.")
+        if resp.status_code == 403:
+            remaining = resp.headers.get("x-ratelimit-remaining", "1")
+            if remaining == "0":
+                reset = resp.headers.get("x-ratelimit-reset", "unknown")
+                raise ProviderError(429, "rate_limited", f"GitHub rate limit exceeded; resets at {reset}.")
+            raise ProviderError(502, "github_auth_failed", "GitHub returned 403 — the token may lack permissions.")
+        if resp.status_code == 404:
+            raise ProviderError(404, "pr_not_found", "Pull request not found or the token can't see it.")
+        raise ProviderError(502, "github_unreachable", f"Unexpected GitHub response: {resp.status_code}.")
 
     def _request(self, method: str, route: str, path_params: dict[str, object], **kwargs) -> httpx.Response:
         """Call the GitHub REST API. ``route`` is the template recorded by observability; it is filled in here."""

@@ -1,0 +1,9 @@
+{
+  "number": 8,
+  "title": "Add Python app",
+  "state": "open",
+  "author": "bob",
+  "base_sha": "abc0003000000000000000000000000000000000",
+  "head_sha": "abc0004000000000000000000000000000000000",
+  "html_url": "https://github.com/octo/handbook/pull/8"
+}
