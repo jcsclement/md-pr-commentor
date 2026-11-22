@@ -118,7 +118,7 @@ try {
     # The agent's environment: fake provider, no token (README guardrails).
     $env:PROVIDER = "fake"; $env:GITHUB_TOKEN = ""
     $prompt = Get-Content (Join-Path $wt "ralph\PROMPT_$Mode.md") -Raw
-    $failures = 0; $committed = 0; $stopReason = "iteration limit ($MaxIterations)"
+    $failures = 0; $committed = 0; $stopReason = if ($Mode -eq "plan") { "planning pass done" } else { "iteration limit ($MaxIterations)" }
     $iterations = if ($Mode -eq "plan") { 1 } else { $MaxIterations }
 
     for ($i = 1; $i -le $iterations; $i++) {
@@ -137,7 +137,7 @@ try {
             claude -p $prompt --permission-mode acceptEdits --allowedTools $allowedTools --output-format json > $out
             $agentExit = $LASTEXITCODE
         } finally { Pop-Location }
-        $summary = if (Test-Path $summaryFile) { (Get-Content $summaryFile -Raw).Trim() } else { "(no summary written)" }
+        $summary = if (Test-Path $summaryFile) { (Get-Content $summaryFile -Raw).Trim() } elseif ($Mode -eq "plan") { "ralph: plan pass $RunId" } else { "ralph: iteration $i of $RunId (no summary written)" }
         Write-Report "Agent exit $agentExit after $([int]((Get-Date) - $started).TotalMinutes) min. Summary: $summary"
 
         $hits = Test-ProtectedTouched $wt
