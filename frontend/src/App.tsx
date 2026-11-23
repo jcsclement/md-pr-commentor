@@ -1,7 +1,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { api, ApiError, type CommentOut, type FileOut, type Health, type PrOut } from "./api";
+import { api, ApiError, type CommentOut, type FileOut, type Health, type PrOut, type ThreadOut } from "./api";
 import { CommentsPane, type Draft } from "./components/CommentsPane";
 import { DocumentPane, type FocusRange } from "./components/DocumentPane";
+import { threadRange } from "./components/threadUtils";
 import { previewAnchor } from "./markdown/anchor";
 import type { SourceAnchor } from "./markdown/selection";
 import { parsePrUrl } from "./prUrl";
@@ -31,6 +32,9 @@ export default function App() {
   const [loadedFile, setLoadedFile] = useState<FileOut | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [commentsByFile, setCommentsByFile] = useState<Record<string, CommentOut[]>>({});
+  // WO-006: threads loaded from the API for each file (keyed the same as commentsByFile).
+  const [threadsByFile, setThreadsByFile] = useState<Record<string, ThreadOut[]>>({});
+  const [threadsRefreshing, setThreadsRefreshing] = useState(false);
   const [focus, setFocus] = useState<FocusRange | null>(null);
   const [focusedCommentId, setFocusedCommentId] = useState<number | null>(null);
   const [focusKey, setFocusKey] = useState(0);
@@ -103,10 +107,68 @@ export default function App() {
   const groups = pr ? groupByFolder(pr.markdown_files) : null;
   const prRef = pr ? parsePrUrl(pr.html_url) : null;
   const fileKey = prRef && selectedFile ? `${prRef.owner}/${prRef.repo}#${prRef.number}:${selectedFile}` : "";
+
+  // Load threads from the API whenever the active file changes (WO-006, AC-4).
+  // No synchronous setState here (react-hooks/set-state-in-effect); initial load is silent.
+  useEffect(() => {
+    if (!fileKey || !prRef || !selectedFile) return;
+    let current = true;
+    const key = fileKey;
+    const { owner, repo, number } = prRef;
+    const path = selectedFile;
+    api.getThreads(owner, repo, number, path).then(
+      (threads) => {
+        if (!current) return;
+        setThreadsByFile((all) => ({ ...all, [key]: threads }));
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+    // prRef and selectedFile are encoded in fileKey; reload only when the file changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fileKey]);
+
+  function refreshThreads() {
+    if (!fileKey || !prRef || !selectedFile) return;
+    const key = fileKey;
+    const { owner, repo, number } = prRef;
+    const path = selectedFile;
+    setThreadsRefreshing(true);
+    api.getThreads(owner, repo, number, path).then(
+      (threads) => {
+        setThreadsByFile((all) => ({ ...all, [key]: threads }));
+        setThreadsRefreshing(false);
+      },
+      () => setThreadsRefreshing(false),
+    );
+  }
   const fileComments = useMemo(() => (fileKey ? (commentsByFile[fileKey] ?? []) : []), [commentsByFile, fileKey]);
+  const fileThreads = useMemo(() => (fileKey ? (threadsByFile[fileKey] ?? []) : []), [threadsByFile, fileKey]);
+
+  // Commented ranges: active thread ranges first, then session-only comments (not yet in thread list).
+  const threadRanges = useMemo(
+    () =>
+      fileThreads
+        .map((t) => {
+          const r = threadRange(t);
+          return r ? { id: t.id, start: r.start, end: r.end } : null;
+        })
+        .filter((r): r is { id: number; start: number; end: number } => r !== null),
+    [fileThreads],
+  );
+  const threadIds = useMemo(() => new Set(fileThreads.map((t) => t.id)), [fileThreads]);
+  const sessionRanges = useMemo(
+    () =>
+      fileComments
+        .filter((c) => !threadIds.has(c.id))
+        .map((c) => ({ id: c.id, start: c.requested_start, end: c.requested_end })),
+    [fileComments, threadIds],
+  );
   const commentedRanges = useMemo(
-    () => fileComments.map((c) => ({ id: c.id, start: c.requested_start, end: c.requested_end })),
-    [fileComments],
+    () => [...threadRanges, ...sessionRanges],
+    [threadRanges, sessionRanges],
   );
 
   const onCompose = useCallback(
@@ -285,14 +347,17 @@ export default function App() {
         <CommentsPane
           draft={draft}
           comments={fileComments}
+          threads={fileThreads}
           focusedId={focusedCommentId}
           focusKey={focusKey}
+          refreshing={threadsRefreshing}
           onSubmit={postComment}
           onCancel={() => setDraft(null)}
-          onSelect={(c) => {
-            setFocusedCommentId(c.id);
-            setFocus({ start: c.requested_start, end: c.requested_end, key: Date.now() });
+          onSelect={(id, range) => {
+            setFocusedCommentId(id);
+            if (range) setFocus({ start: range.start, end: range.end, key: Date.now() });
           }}
+          onRefresh={refreshThreads}
         />
       </main>
     </div>

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-006 |
-| **Status** | approved |
+| **Status** | in-production |
 | **Branch** | — |
 | **PR** | — |
 | **Priority** | P2 |
@@ -42,10 +42,10 @@ After WO-005: the right pane shows only comments posted in the current session.
 | AC-1 | Provider `list_comments(ref)` for GitHub (pagination) and fake (fixture threads on `README.md`, including a reply, a multi-line, a file-level and an outdated comment) | provider tests | ✅ |
 | AC-2 | `GET /api/prs/{owner}/{repo}/{number}/comments?path=` returns threads (root + replies, sorted) with anchor, outdated flag, author, timestamps, html_url, and whether the token's user wrote each comment (`is_own`, from `GET /user`, cached per process) | API tests | ✅ |
 | AC-3 | `GET /api/prs?url=` file entries include `comment_count` | API test | ✅ |
-| AC-4 | Right pane lists the threads in document order; clicking a thread scrolls to and highlights its blocks; blocks with comments show a margin badge, and clicking the badge selects the thread | e2e | |
-| AC-5 | Outdated and file-level threads are shown as described; comment bodies are sanitised Markdown | vitest + e2e | |
-| AC-6 | Fast checks and e2e green; API docs regenerated; GitHub calls recorded | standard checks | |
-| AC-7 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) |  |
+| AC-4 | Right pane lists the threads in document order; clicking a thread scrolls to and highlights its blocks; blocks with comments show a margin badge, and clicking the badge selects the thread | e2e | ✅ |
+| AC-5 | Outdated and file-level threads are shown as described; comment bodies are sanitised Markdown | vitest + e2e | ✅ |
+| AC-6 | Fast checks and e2e green; API docs regenerated; GitHub calls recorded | standard checks | ✅ |
+| AC-7 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) | ✅ |
 
 ## 5. Plan items for the Ralph loop
 
