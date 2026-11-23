@@ -131,6 +131,50 @@
         "title": "ChangedFileOut",
         "type": "object"
       },
+      "FileOut": {
+        "properties": {
+          "changed_lines": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Changed Lines",
+            "type": "array"
+          },
+          "commentable_lines": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Commentable Lines",
+            "type": "array"
+          },
+          "has_patch": {
+            "title": "Has Patch",
+            "type": "boolean"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "sha": {
+            "title": "Sha",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "sha",
+          "text",
+          "changed_lines",
+          "commentable_lines",
+          "has_patch"
+        ],
+        "title": "FileOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -404,6 +448,75 @@
           }
         },
         "summary": "Load a PR and list its changed Markdown files",
+        "tags": [
+          "prs"
+        ]
+      }
+    },
+    "/api/prs/{owner}/{repo}/{number}/file": {
+      "get": {
+        "operationId": "get_file_view_api_prs__owner___repo___number__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "title": "Repo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fetch a Markdown file at the PR's head commit",
         "tags": [
           "prs"
         ]

@@ -12,6 +12,7 @@ Errors use one envelope: `{"error": {"code": "...", "message": "..."}}`.
 | `GET` | `/api/health` | Liveness, provider in use and whether a token is set |
 | `GET` | `/api/observability/calls` | Recent recorded calls, newest first |
 | `GET` | `/api/prs` | Load a PR and list its changed Markdown files |
+| `GET` | `/api/prs/{owner}/{repo}/{number}/file` | Fetch a Markdown file at the PR's head commit |
 
 ### `GET /api/health`
 
@@ -44,6 +45,21 @@ Load a PR and list its changed Markdown files
 
 - **422** Validation Error: `HTTPValidationError`
 
+### `GET /api/prs/{owner}/{repo}/{number}/file`
+
+Fetch a Markdown file at the PR's head commit
+
+| Parameter | In | Type | Required |
+|---|---|---|---|
+| `owner` | path | string | True |
+| `repo` | path | string | True |
+| `number` | path | integer | True |
+| `path` | query | string | True |
+
+- **200** Successful Response: `FileOut`
+
+- **422** Validation Error: `HTTPValidationError`
+
 ## Schemas
 
 ### CallRecordOut
@@ -70,6 +86,17 @@ Load a PR and list its changed Markdown files
 | `status` | string | True |
 | `additions` | integer | True |
 | `deletions` | integer | True |
+
+### FileOut
+
+| Field | Type | Required |
+|---|---|---|
+| `path` | string | True |
+| `sha` | string | True |
+| `text` | string | True |
+| `changed_lines` | list[integer] | True |
+| `commentable_lines` | list[integer] | True |
+| `has_patch` | boolean | True |
 
 ### HTTPValidationError
 

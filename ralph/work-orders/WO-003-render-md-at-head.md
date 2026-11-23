@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-003 |
-| **Status** | approved |
+| **Status** | in-production |
 | **Branch** | — |
 | **PR** | — |
 | **Priority** | P1 |
@@ -40,9 +40,9 @@ After WO-002: the left pane lists files; the middle pane is a placeholder (`fron
 
 | Id | Criterion | How it is checked | Done |
 |---|---|---|---|
-| AC-1 | Provider method `get_file(ref, path, sha)` returns the file text at a commit (GitHub contents API with the raw media type; fake from fixtures); files over 1 MB are refused with 413 `file_too_large` | provider tests | |
-| AC-2 | `GET /api/prs/{owner}/{repo}/{number}/file?path=` returns `{path, sha, text, changed_lines, commentable_lines, has_patch}` at head; a removed or non-Markdown path is 404 `file_not_in_pr` | API tests | |
-| AC-3 | Patch parsing: added and context lines on the RIGHT side are computed correctly for several hunks, a new file, a rename with changes, and "\ No newline at end of file" | unit tests `tests/unit/test_diff.py` | |
+| AC-1 | Provider method `get_file(ref, path, sha)` returns the file text at a commit (GitHub contents API with the raw media type; fake from fixtures); files over 1 MB are refused with 413 `file_too_large` | provider tests | ✅ |
+| AC-2 | `GET /api/prs/{owner}/{repo}/{number}/file?path=` returns `{path, sha, text, changed_lines, commentable_lines, has_patch}` at head; a removed or non-Markdown path is 404 `file_not_in_pr` | API tests | ✅ |
+| AC-3 | Patch parsing: added and context lines on the RIGHT side are computed correctly for several hunks, a new file, a rename with changes, and "\ No newline at end of file" | unit tests `tests/unit/test_diff.py` | ✅ |
 | AC-4 | The middle pane renders headings, lists, task lists, tables, code with highlighting, block quotes, footnotes, inline HTML (sanitised: no `<script>`, no `on*=` handlers, no `javascript:` URLs) | vitest on the renderer + e2e on the sample `README.md` | |
 | AC-5 | Every rendered block element has `data-line-start` / `data-line-end` matching its source lines | vitest: for a fixture document, each block's range covers the expected source lines | |
 | AC-6 | Blocks containing changed lines carry the changed marker; the toggle dims unchanged blocks; no markers and the note when there is no patch | vitest + e2e | |

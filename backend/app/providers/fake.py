@@ -12,7 +12,7 @@ from pathlib import Path
 from app.observability import record_call
 
 from .base import ChangedFile, CodeHostProvider, PullRequest, ProviderError, PullRequestRef
-from .github import GitHubProvider
+from .github import GitHubProvider  # parse_url reuse only
 
 _FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -22,8 +22,17 @@ _PR_FIXTURES: dict[tuple[str, str, int], tuple[str, str]] = {
     ("octo", "handbook", 8): ("pr_8.json", "pr_8_files.json"),
 }
 
+# Maps (owner, repo, number) → file-content fixture (path → text) or None
+_FILE_CONTENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
+    ("octo", "handbook", 7): "pr_7_file_content.json",
+    ("octo", "handbook", 8): None,
+}
+
 _ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"
 _ROUTE_FILES = "/repos/{owner}/{repo}/pulls/{number}/files"
+_ROUTE_CONTENTS = "/repos/{owner}/{repo}/contents/{path}"
+
+_FILE_SIZE_LIMIT = 1_048_576  # 1 MB
 
 
 def _load_json(name: str):
@@ -70,3 +79,25 @@ class FakeProvider(CodeHostProvider):
             for f in raw
         ]
         return files, False
+
+    def get_file(self, ref: PullRequestRef, path: str, sha: str) -> str:
+        key = (ref.owner, ref.repo, ref.number)
+        pr_file, _ = _PR_FIXTURES.get(key, (None, None))
+        content_fixture = _FILE_CONTENT_FIXTURES.get(key)
+        with record_call(self.name, "GET", _ROUTE_CONTENTS) as rec:
+            if pr_file is None:
+                rec.status = 404
+                raise ProviderError(404, "pr_not_found", "Pull request not found or the token can't see it.")
+            if content_fixture is None:
+                rec.status = 404
+                raise ProviderError(404, "file_not_found", f"No file content fixtures for PR {ref.number}.")
+            content_map: dict[str, str] = _load_json(content_fixture)
+            if path not in content_map:
+                rec.status = 404
+                raise ProviderError(404, "file_not_found", f"File '{path}' not in fixtures.")
+            text = content_map[path]
+            if len(text.encode("utf-8")) > _FILE_SIZE_LIMIT:
+                rec.status = 413
+                raise ProviderError(413, "file_too_large", "File exceeds the 1 MB limit and cannot be rendered.")
+            rec.status = 200
+        return text
