@@ -31,9 +31,9 @@ $protectedWoRows = '^[-+]\| \*\*(Id|Priority|Size|Source|Stage|Approved by / on)
 $allowedTools = @(
     "Read", "Edit", "Write", "Glob", "Grep",
     "Bash(./scripts/*)", "Bash(npm *)", "Bash(npx playwright *)", "Bash(backend/.venv/Scripts/python.exe *)",
-    "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)",
+    "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)", "Bash(git apply ralph/runs/*)",
     "PowerShell(.\scripts\*)", "PowerShell(npm *)", "PowerShell(npx playwright *)",
-    "PowerShell(git status*)", "PowerShell(git diff*)", "PowerShell(git log*)"
+    "PowerShell(git status*)", "PowerShell(git diff*)", "PowerShell(git log*)", "PowerShell(git apply ralph/runs/*)"
 ) -join ","
 
 function Write-Report([string]$line) {
@@ -51,15 +51,23 @@ function Get-NeedsHumanCount([string]$planPath) {
     return @(Select-String -Path $planPath -Pattern 'NEEDS HUMAN').Count
 }
 
-function Invoke-Checks([string]$wt) {
-    & powershell -NoProfile -ExecutionPolicy Bypass -File "$wt\scripts\test.ps1" | Out-Host
+# Check output is kept in $logFile (ralph/runs/ in the worktree, git-ignored) so a failure can be explained.
+function Invoke-Checks([string]$wt, [string]$logFile) {
+    & powershell -NoProfile -ExecutionPolicy Bypass -File "$wt\scripts\test.ps1" *>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $logFile | Out-Host
     return ($LASTEXITCODE -eq 0)
 }
 
-function Invoke-E2e([string]$wt) {
+function Invoke-E2e([string]$wt, [string]$logFile) {
     if (-not (Test-Path "$wt\scripts\e2e.ps1")) { return $true }  # added by WO-002
-    & powershell -NoProfile -ExecutionPolicy Bypass -File "$wt\scripts\e2e.ps1" | Out-Host
+    & powershell -NoProfile -ExecutionPolicy Bypass -File "$wt\scripts\e2e.ps1" *>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $logFile | Out-Host
     return ($LASTEXITCODE -eq 0)
+}
+
+# The lines of a check log that say what failed (for the plan note the next iteration reads).
+function Get-FailureExcerpt([string]$logFile, [int]$max = 25) {
+    if (-not (Test-Path $logFile)) { return @() }
+    $pattern = 'FAILED|failed|Error|error TS|AssertionError|assert |expect\(|Expected|Received|Timeout|Timed out|\d+\) \[chromium\]|^\s+at .+\.(ts|tsx|py):\d+'
+    return @(Select-String -Path $logFile -Pattern $pattern | ForEach-Object { $_.Line.Trim() } | Where-Object { $_ } | Select-Object -Last $max)
 }
 
 # Every item that changes source must add or change tests (AGENTS.md rule 7: unit and integration for every WO).
@@ -160,10 +168,24 @@ try {
             if ($other.Count) { $ok = $false; Write-Report "Plan mode changed other files: $($other -join '; ')" }
         }
         # An iteration that ends without its summary did not finish its item (e.g. ran out of turns): discard it.
-        if ($ok -and $Mode -eq "build" -and -not (Test-Path $summaryFile)) { $ok = $false; Write-Report "Incomplete: no ralph/.iteration-summary written" }
-        if ($ok -and $Mode -eq "build" -and (Test-TestsMissing $wt)) { $ok = $false; Write-Report "Rejected: source changed but no unit/integration test added or changed" }
-        if ($ok -and $Mode -eq "build") { $ok = Invoke-Checks $wt; Write-Report "Fast checks (unit + integration): $(if ($ok) { 'green' } else { 'RED' })" }
-        if ($ok -and $Mode -eq "build") { $ok = Invoke-E2e $wt; Write-Report "End-to-end: $(if ($ok) { 'green' } else { 'RED' })" }
+        $failDir = Join-Path $wt "ralph\runs"  # git-ignored: survives the discard, readable by the next iteration
+        New-Item -ItemType Directory -Force $failDir | Out-Null
+        $failReason = if ($hits.Count) { "touched protected paths: $($hits -join ', ')" } elseif ($agentExit -ne 0) { "agent exited with $agentExit" } else { "" }
+        $failLog = $null
+        if ($ok -and $Mode -eq "build" -and -not (Test-Path $summaryFile)) { $ok = $false; $failReason = "incomplete: no ralph/.iteration-summary written"; Write-Report "Incomplete: no ralph/.iteration-summary written" }
+        if ($ok -and $Mode -eq "build" -and (Test-TestsMissing $wt)) { $ok = $false; $failReason = "source changed but no unit/integration test added or changed"; Write-Report "Rejected: source changed but no unit/integration test added or changed" }
+        if ($ok -and $Mode -eq "build") {
+            $failLog = Join-Path $failDir "$RunId-iter$i-fast-checks.log"
+            $ok = Invoke-Checks $wt $failLog
+            Write-Report "Fast checks (lint, hermetic, unit, integration): $(if ($ok) { 'green' } else { 'RED' })"
+            if (-not $ok) { $failReason = "fast checks (scripts\test.ps1) red" }
+        }
+        if ($ok -and $Mode -eq "build") {
+            $failLog = Join-Path $failDir "$RunId-iter$i-e2e.log"
+            $ok = Invoke-E2e $wt $failLog
+            Write-Report "End-to-end: $(if ($ok) { 'green' } else { 'RED' })"
+            if (-not $ok) { $failReason = "end-to-end (scripts\e2e.ps1) red" }
+        }
 
         Push-Location $wt
         try {
@@ -174,9 +196,20 @@ try {
                 Write-Report "Committed: $(git log -1 --format='%h %s')"
             } else {
                 $failures++
+                # Keep the attempt as a patch so the next iteration can apply it and fix the failure, not start over.
+                $patch = Join-Path $failDir "$RunId-iter$i.patch"
+                git add -A
+                git diff --cached --binary | Out-File -FilePath $patch -Encoding ascii
+                git reset -q
                 git reset -q --hard HEAD
                 git clean -q -fd
-                Add-Content -Path $plan -Encoding utf8 -Value "`n- note: iteration $i of run $RunId failed and was discarded ($summary)."
+                $excerpt = if ($failLog) { Get-FailureExcerpt $failLog } else { @() }
+                $note = @("", "- note: iteration $i of run $RunId failed and was discarded: $failReason. Summary: $summary",
+                    "  - The attempt is saved as ``ralph/runs/$RunId-iter$i.patch`` (apply with ``git apply``, then fix what failed).")
+                if ($failLog) { $note += "  - Full check output: ``ralph/runs/$(Split-Path $failLog -Leaf)``. What failed:" }
+                $note += ($excerpt | ForEach-Object { "    > $_" })
+                Add-Content -Path $plan -Encoding utf8 -Value ($note -join "`n")
+                Write-Report "Failure: $failReason; attempt saved to $patch"
                 git add ralph/IMPLEMENTATION_PLAN.md
                 git commit -q -m "ralph: record failed iteration $i of run $RunId" -m "Co-Authored-By: Claude <noreply@anthropic.com>"
                 Write-Report "Discarded. Consecutive failures: $failures"
