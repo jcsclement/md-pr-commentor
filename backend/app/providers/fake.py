@@ -11,7 +11,15 @@ from pathlib import Path
 
 from app.observability import record_call
 
-from .base import ChangedFile, CodeHostProvider, ProviderError, PullRequest, PullRequestRef
+from .base import (
+    ChangedFile,
+    CodeHostProvider,
+    CommentAnchor,
+    ProviderError,
+    PullRequest,
+    PullRequestRef,
+    ReviewComment,
+)
 from .github import GitHubProvider  # parse_url reuse only
 
 _FIXTURES_DIR = Path(__file__).parent / "fixtures"
@@ -33,6 +41,8 @@ _FILE_CONTENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
 _ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"
 _ROUTE_FILES = "/repos/{owner}/{repo}/pulls/{number}/files"
 _ROUTE_CONTENTS = "/repos/{owner}/{repo}/contents/{path}"
+_ROUTE_COMMENTS = "/repos/{owner}/{repo}/pulls/{number}/comments"
+_FAKE_USER = "fake-reviewer"
 
 _FILE_SIZE_LIMIT = 1_048_576  # 1 MB
 
@@ -114,3 +124,29 @@ class FakeProvider(CodeHostProvider):
                 raise ProviderError(404, "file_not_found", f"File '{path}' not found at the given commit.")
             rec.status = 200
             return target.read_bytes()
+
+    def create_comment(
+        self, ref: PullRequestRef, path: str, head_sha: str, anchor: CommentAnchor, body: str
+    ) -> ReviewComment:
+        """Kept in memory for the life of this provider (one test, or one e2e backend process)."""
+        key = (ref.owner, ref.repo, ref.number)
+        with record_call(self.name, "POST", _ROUTE_COMMENTS) as rec:
+            if key not in _PR_FIXTURES:
+                rec.status = 404
+                raise ProviderError(404, "pr_not_found", "Pull request not found or the token can't see it.")
+            comments = self.__dict__.setdefault("_comments", [])
+            cid = 1000 + len(comments) + 1
+            comment = ReviewComment(
+                id=cid,
+                author=_FAKE_USER,
+                body=body,
+                created_at="2026-11-22T12:00:00Z",
+                html_url=f"https://github.com/{ref.owner}/{ref.repo}/pull/{ref.number}#discussion_r{cid}",
+                path=path,
+                start_line=anchor.start_line if anchor.kind == "line" and anchor.start_line != anchor.line else None,
+                line=anchor.line if anchor.kind == "line" else None,
+                subject_type=anchor.kind,
+            )
+            comments.append((key, head_sha, comment))
+            rec.status = 201
+            return comment

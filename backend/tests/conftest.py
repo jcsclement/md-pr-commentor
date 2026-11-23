@@ -117,7 +117,8 @@ def client():
 def github_client(monkeypatch):
     """Integration: the whole app with the real GitHub provider, its HTTP answered by canned responses.
 
-    ``client = github_client([httpx.Response(200, json=...), ...])`` - responses are returned in call order;
+    ``client = github_client([httpx.Response(200, json=...), ...])`` - responses are returned in call order
+    (an item may also be a function of the request that returns the response);
     each request is appended to ``client.github_requests``. Uses httpx.MockTransport: no network is touched.
     """
     import httpx
@@ -133,7 +134,8 @@ def github_client(monkeypatch):
 
         def handler(request):
             requests.append(request)
-            return next(it)
+            answer = next(it)
+            return answer(request) if callable(answer) else answer
 
         monkeypatch.setenv("PROVIDER", "github")
         monkeypatch.setenv("GITHUB_TOKEN", "test-token")

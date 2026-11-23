@@ -1,8 +1,23 @@
 // Middle pane (WO-003): the selected Markdown file at the PR's head commit, rendered read-only, with changed blocks
 // marked in the margin, a "Changed blocks only" toggle, and the scroll position kept per file for the session.
+// WO-005: selecting text (or clicking an image) shows a "Comment" button; commented blocks are highlighted, and
+// clicking one brings its comment into view.
 import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, type FileOut } from "../api";
 import { type LinkContext, renderMarkdown } from "../markdown/render";
+import { anchorFromImage, anchorFromSelection, type SourceAnchor } from "../markdown/selection";
+
+export interface CommentedRange {
+  id: number;
+  start: number;
+  end: number;
+}
+
+export interface FocusRange {
+  start: number;
+  end: number;
+  key: number;
+}
 
 export interface DocumentPaneProps {
   owner: string;
@@ -13,30 +28,69 @@ export interface DocumentPaneProps {
   prFiles?: readonly string[];
   /** Called when a link in the document points to another Markdown file of the PR (WO-004). */
   onOpenFile?: (path: string) => void;
+  /** Called once the file is loaded (its head SHA and commentable lines drive the composer). */
+  onFileLoaded?: (file: FileOut) => void;
+  /** Called when the reviewer clicks "Comment" on a selection or an image (WO-005). */
+  onCompose?: (anchor: SourceAnchor) => void;
+  /** Source ranges that have comments; their blocks are highlighted. */
+  commented?: readonly CommentedRange[];
+  /** Scroll to and flash these lines (e.g. after posting, or when a comment card is clicked). */
+  focus?: FocusRange | null;
+  /** Called when a highlighted block is clicked. */
+  onCommentedBlockClick?: (commentId: number) => void;
 }
 
 type State = { kind: "idle" } | { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; file: FileOut };
+type Fab = { anchor: SourceAnchor; top: number; left: number } | null;
 
 const scrollKey = (owner: string, repo: string, number: number, path: string) =>
   `md-pr-commenter:scroll:${owner}/${repo}#${number}:${path}`;
 
-export function DocumentPane({ owner, repo, number, path, prFiles = [], onOpenFile }: DocumentPaneProps) {
+function blocksIn(article: Element, start: number, end: number): Element[] {
+  return [...article.querySelectorAll(".md-block")].filter((el) => {
+    const s = Number(el.getAttribute("data-line-start"));
+    const e = Number(el.getAttribute("data-line-end"));
+    return s <= end && e >= start;
+  });
+}
+
+export function DocumentPane({
+  owner,
+  repo,
+  number,
+  path,
+  prFiles = [],
+  onOpenFile,
+  onFileLoaded,
+  onCompose,
+  commented = [],
+  focus = null,
+  onCommentedBlockClick,
+}: DocumentPaneProps) {
   const [state, setState] = useState<State>(() => (path ? { kind: "loading" } : { kind: "idle" }));
   const [changedOnly, setChangedOnly] = useState(false);
+  const [fab, setFab] = useState<Fab>(null);
   const paneRef = useRef<HTMLElement>(null);
+  const articleRef = useRef<HTMLElement>(null);
 
   // Load the file; state is set only in the promise callbacks (react-hooks/set-state-in-effect).
   useEffect(() => {
     if (!path) return;
     let current = true;
     api.getFile(owner, repo, number, path).then(
-      (file) => current && setState({ kind: "ready", file }),
+      (file) => {
+        if (!current) return;
+        setState({ kind: "ready", file });
+        onFileLoaded?.(file);
+      },
       (e: unknown) =>
         current && setState({ kind: "error", message: e instanceof ApiError ? e.message : "Couldn't load the file." }),
     );
     return () => {
       current = false;
     };
+    // onFileLoaded is a callback prop; reloading the file when its identity changes would be wrong.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per file
   }, [owner, repo, number, path]);
 
   // Remember the scroll position per file for this browser session (AC-7).
@@ -63,13 +117,75 @@ export function DocumentPane({ owner, repo, number, path, prFiles = [], onOpenFi
     return renderMarkdown(file.text, { changedLines: file.changed_lines, links });
   }, [state, owner, repo, number, prFiles]);
 
-  // Links to other Markdown files of the PR open in this pane instead of on GitHub.
+  // Highlight blocks that have comments (AC-7).
+  useEffect(() => {
+    const article = articleRef.current;
+    if (!article) return;
+    for (const el of article.querySelectorAll(".md-commented")) {
+      el.classList.remove("md-commented");
+      el.removeAttribute("data-comment-id");
+    }
+    for (const c of commented) {
+      for (const el of blocksIn(article, c.start, c.end)) {
+        el.classList.add("md-commented");
+        el.setAttribute("data-comment-id", String(c.id));
+      }
+    }
+  }, [html, commented]);
+
+  // Scroll to and flash the focused lines.
+  useEffect(() => {
+    const article = articleRef.current;
+    if (!article || !focus) return;
+    const blocks = blocksIn(article, focus.start, focus.end);
+    blocks[0]?.scrollIntoView({ block: "center", behavior: "smooth" });
+    blocks.forEach((el) => el.classList.add("md-flash"));
+    const timer = window.setTimeout(() => blocks.forEach((el) => el.classList.remove("md-flash")), 1500);
+    return () => window.clearTimeout(timer);
+  }, [focus, html]);
+
+  function placeFab(anchor: SourceAnchor, rect: DOMRect) {
+    const pane = paneRef.current;
+    if (!pane) return;
+    const box = pane.getBoundingClientRect();
+    const top = rect.bottom - box.top + pane.scrollTop + 6;
+    const left = Math.max(8, Math.min(rect.left - box.left + rect.width / 2 - 40, box.width - 100));
+    setFab({ anchor, top, left });
+  }
+
+  // A text selection inside the document offers "Comment" next to it (AC-6).
+  function onMouseUp() {
+    if (state.kind !== "ready" || !articleRef.current || !onCompose) return;
+    const selection = window.getSelection();
+    const anchor = anchorFromSelection(articleRef.current, selection, state.file.text);
+    if (!anchor || !selection) {
+      setFab(null);
+      return;
+    }
+    placeFab(anchor, selection.getRangeAt(0).getBoundingClientRect());
+  }
+
   function onDocClick(e: MouseEvent<HTMLElement>) {
-    const link = (e.target as Element).closest?.("a[data-pr-file]");
-    const target = link?.getAttribute("data-pr-file");
-    if (!target || !onOpenFile || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    e.preventDefault();
-    onOpenFile(target);
+    const target = e.target as Element;
+    // Links to other Markdown files of the PR open in this pane instead of on GitHub (WO-004).
+    const link = target.closest?.("a[data-pr-file]");
+    const prFile = link?.getAttribute("data-pr-file");
+    if (prFile && onOpenFile && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      e.preventDefault();
+      onOpenFile(prFile);
+      return;
+    }
+    // Clicking an image offers "Comment" on it (AC-6).
+    if (target instanceof HTMLImageElement && state.kind === "ready" && articleRef.current && onCompose) {
+      const anchor = anchorFromImage(target, articleRef.current, state.file.text);
+      if (anchor) placeFab(anchor, target.getBoundingClientRect());
+      return;
+    }
+    // Clicking a commented block (without selecting text) shows its comment.
+    const commentedBlock = target.closest?.(".md-commented");
+    if (commentedBlock && window.getSelection()?.isCollapsed !== false && onCommentedBlockClick) {
+      onCommentedBlockClick(Number(commentedBlock.getAttribute("data-comment-id")));
+    }
   }
 
   useLayoutEffect(() => {
@@ -114,11 +230,28 @@ export function DocumentPane({ owner, repo, number, path, prFiles = [], onOpenFi
             )}
           </div>
           <article
+            ref={articleRef}
             className={`markdown-body${changedOnly ? " dim-unchanged" : ""}`}
             data-testid="rendered-doc"
             onClick={onDocClick}
+            onMouseUp={onMouseUp}
             dangerouslySetInnerHTML={{ __html: html }}
           />
+          {fab && (
+            <button
+              type="button"
+              className="comment-fab"
+              style={{ top: fab.top, left: fab.left }}
+              data-testid="comment-fab"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onCompose?.(fab.anchor);
+                setFab(null);
+              }}
+            >
+              Comment
+            </button>
+          )}
         </>
       )}
     </section>

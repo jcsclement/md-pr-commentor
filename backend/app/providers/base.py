@@ -57,6 +57,32 @@ class ChangedFile:
     patch: str | None
 
 
+@dataclass(frozen=True)
+class CommentAnchor:
+    """Where a review comment goes (WO-005). kind "line": start_line..line; kind "file": the whole file."""
+
+    kind: str  # "line" | "file"
+    start_line: int | None
+    line: int | None
+    clamped: bool
+    requested_start: int
+    requested_end: int
+    label: str
+
+
+@dataclass(frozen=True)
+class ReviewComment:
+    id: int
+    author: str
+    body: str
+    created_at: str
+    html_url: str
+    path: str
+    start_line: int | None
+    line: int | None
+    subject_type: str  # "line" | "file"
+
+
 class CodeHostProvider(ABC):
     #: short provider name, used in observability records ("github", "fake", ...)
     name: str
@@ -83,3 +109,9 @@ class CodeHostProvider(ABC):
     @abstractmethod
     def get_raw(self, ref: PullRequestRef, path: str, sha: str) -> bytes:
         """Return a file's bytes at a commit SHA (WO-004: images). 404 'file_not_found' if it doesn't exist."""
+
+    @abstractmethod
+    def create_comment(
+        self, ref: PullRequestRef, path: str, head_sha: str, anchor: CommentAnchor, body: str
+    ) -> ReviewComment:
+        """Post a review comment on the PR at head_sha (WO-005)."""

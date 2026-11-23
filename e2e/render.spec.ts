@@ -11,6 +11,8 @@ test.describe("AC-4 — rendered Markdown", () => {
     const doc = page.getByTestId("rendered-doc");
     await expect(doc.locator("h1")).toHaveText("Guide");
     await expect(doc.locator("h2", { hasText: "Lists" })).toBeVisible();
+    // Document headings keep their own style, not the pane title's uppercase grey.
+    await expect(doc.locator("h2", { hasText: "Lists" })).toHaveCSS("text-transform", "none");
     await expect(doc.locator("ul li ul li")).toHaveText("Nested item");
     await expect(doc.locator("input.task-list-item-checkbox")).toHaveCount(2);
     await expect(doc.locator("input.task-list-item-checkbox").first()).toBeChecked();

@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-005 |
-| **Status** | approved |
-| **Branch** | — |
-| **PR** | — |
+| **Status** | in-review |
+| **Branch** | `ralph/20261122-wo005` |
+| **PR** | Giftlin2026/md-pr-commenter#4 |
 | **Priority** | P1 |
 | **Size** | M |
 | **Source** | Product owner request in chat, 2026-11-22 (features 6, 7, 8; decisions: inline review comment on source lines, posted immediately) |
@@ -42,16 +42,16 @@ be selected for comment and the right pane is a placeholder.
 
 | Id | Criterion | How it is checked | Done |
 |---|---|---|---|
-| AC-1 | Selection → source lines: vitest cases for a word in a paragraph, a multi-line paragraph narrowed to one line, a selection across two blocks, list items, a table cell, a code block, an image, and selected text that occurs twice in the block (falls back to the whole block) | `frontend/src/markdown/selection.test.ts` | |
-| AC-2 | Anchoring rules: inside one hunk → line comment; overlapping → clamped; outside → file-level with "lines a–b" | backend unit tests `tests/unit/test_anchoring.py` | |
-| AC-3 | Provider `create_comment(ref, path, head_sha, anchor, body)` for GitHub (exact request payloads checked against a stubbed transport) and fake (in memory) | provider tests | |
-| AC-4 | `POST /api/prs/{owner}/{repo}/{number}/comments` with `{path, start_line, end_line, quote, kind: text|image, body}` computes the anchor server-side from the head SHA's diff and returns the created comment; empty body is 422; head SHA moved since the file was loaded is 409 `pr_updated` ("reload the file") | API tests | |
-| AC-5 | GitHub errors (422 from GitHub, 403, 404) map to the envelope with a readable message; the comment text is never logged or recorded | API + observability tests | |
-| AC-6 | UI: selecting text shows a "Comment" button next to the selection; clicking an image does the same; the composer shows the quote and the anchor ("lines 12–14" / "file-level: outside the diff") | e2e | |
+| AC-1 | Selection → source lines: vitest cases for a word in a paragraph, a multi-line paragraph narrowed to one line, a selection across two blocks, list items, a table cell, a code block, an image, and selected text that occurs twice in the block (falls back to the whole block) | `frontend/src/markdown/selection.test.ts` | ✅ |
+| AC-2 | Anchoring rules: inside one hunk → line comment; overlapping → clamped; outside → file-level with "lines a–b" | backend unit tests `tests/unit/test_anchoring.py` | ✅ |
+| AC-3 | Provider `create_comment(ref, path, head_sha, anchor, body)` for GitHub (exact request payloads checked against a stubbed transport) and fake (in memory) | provider tests | ✅ |
+| AC-4 | `POST /api/prs/{owner}/{repo}/{number}/comments` with `{path, start_line, end_line, quote, kind: text|image, body}` computes the anchor server-side from the head SHA's diff and returns the created comment; empty body is 422; head SHA moved since the file was loaded is 409 `pr_updated` ("reload the file") | API tests | ✅ |
+| AC-5 | GitHub errors (422 from GitHub, 403, 404) map to the envelope with a readable message; the comment text is never logged or recorded | API + observability tests | ✅ |
+| AC-6 | UI: selecting text shows a "Comment" button next to the selection; clicking an image does the same; the composer shows the quote and the anchor ("lines 12–14" / "file-level: outside the diff") | e2e | ✅ |
 | AC-7 | Posting adds the comment to the right pane and highlights its block; the fake provider holds it, so reloading the file still shows it | e2e | |
 | AC-8 | Manual smoke test on a real sandbox PR (product owner): a text comment and an image comment appear on GitHub's Files changed tab on the right lines | checklist in the PR description | |
-| AC-9 | Fast checks and e2e green; API docs regenerated | standard checks | |
-| AC-10 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) |  |
+| AC-9 | Fast checks and e2e green; API docs regenerated | standard checks | ✅ |
+| AC-10 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) | ✅ |
 
 ## 5. Plan items for the Ralph loop
 
