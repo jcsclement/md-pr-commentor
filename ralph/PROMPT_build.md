@@ -1,7 +1,9 @@
 You are the BUILD station of a Ralph loop for this repository. Do exactly ONE plan item, then stop.
 
 1. Read `AGENTS.md` (layout, commands, standing rules) and `ralph/IMPLEMENTATION_PLAN.md`.
-2. Pick the first open item (`- [ ]`) whose dependencies are done. Read the work order it cites — goal, decisions,
+2. Pick the first open item (`- [ ]`) whose dependencies are done. If the plan has a `note:` that an earlier
+   iteration of this item failed, start from that attempt: `git apply ralph/runs/<file>.patch`, read the failure
+   excerpt (and the full check log it names), and fix what failed instead of starting over. Read the work order it cites — goal, decisions,
    the acceptance criteria it names, constraints, out of scope. The work order is the spec: build exactly that.
 3. Search the code before writing; reuse what exists. Implement the item fully: code, tests for the ACs it cites,
    docs it affects. **Tests are part of the item, in both layers (AGENTS.md rule 7):** write the unit tests
