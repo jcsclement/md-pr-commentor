@@ -81,3 +81,32 @@ proves its test-layer AC. Finished items and their notes are in `ralph/DONE.md` 
     > ../md-pr-commenter-ralph/20261122-wo006-008-007/e2e/comment-status.spec.ts(444,22): error TS2339: Property 'tick' does not exist on type 'Clock'.
     > ../md-pr-commenter-ralph/20261122-wo006-008-007/e2e/comment-status.spec.ts(473,22): error TS2339: Property 'tick' does not exist on type 'Clock'.
     > ../md-pr-commenter-ralph/20261122-wo006-008-007/e2e/comment-status.spec.ts(489,22): error TS2339: Property 'tick' does not exist on type 'Clock'.
+
+- note: iteration 6 of run 20261122-wo006-008-007 failed and was discarded: end-to-end (scripts\e2e.ps1) red. Summary: WO-008-3: fixed e2e TypeScript error â€” replaced page.clock.tick() with page.clock.runFor() (Playwright 1.48 Clock has no tick method); all fast checks green.
+  - The attempt is saved as `ralph/runs/20261122-wo006-008-007-iter6.patch` (apply with `git apply`, then fix what failed).
+  - Full check output: `ralph/runs/20261122-wo006-008-007-iter6-e2e.log`. What failed:
+    > Error: expect(locator).toHaveCount(expected) failed
+    > Expected: 3
+    > Received: 5
+    > Timeout:  5000ms
+    > - Expect "toHaveCount" locator('.pane-comments > ul.comment-list').getByTestId('thread-card') with timeout 5000ms
+    > - unexpected value "0"
+    > - unexpected value "5"
+    > 13 |   await expect(
+    > at waitForThreads (C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\comment-status.spec.ts:15:5)
+    > at C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\comment-status.spec.ts:405:11
+    > Error Context: test-results\comment-status-AC-7-ΓÇö-auto-55a56-er-60-s-without-user-action-chromium\error-context.md
+    > [54/55] [chromium] ΓÇ║ comment-status.spec.ts:423:3 ΓÇ║ AC-8 ΓÇö pause on rate-limit / auth error ΓÇ║ polling stops after 429 and shows pause banner with Resume
+    > [55/55] [chromium] ΓÇ║ comment-status.spec.ts:453:3 ΓÇ║ AC-8 ΓÇö pause on rate-limit / auth error ΓÇ║ Resume clears the banner, refreshes once and restarts polling
+    > 3) [chromium] ΓÇ║ comment-status.spec.ts:453:3 ΓÇ║ AC-8 ΓÇö pause on rate-limit / auth error ΓÇ║ Resume clears the banner, refreshes once and restarts polling
+    > Error: expect(received).toBeGreaterThan(expected)
+    > Expected: > 3
+    > Received:   3
+    > - Test timeout of 30000ms exceeded
+    > 490 |     await expect(async () => {
+    > 491 |       expect(callCount).toBeGreaterThan(countAfterResume);
+    > at C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\comment-status.spec.ts:492:8
+    > Error Context: test-results\comment-status-AC-8-ΓÇö-paus-7c5ba-s-once-and-restarts-polling-chromium\error-context.md
+    > 3 failed
+    > [chromium] ΓÇ║ comment-status.spec.ts:453:3 ΓÇ║ AC-8 ΓÇö pause on rate-limit / auth error ΓÇ║ Resume clears the banner, refreshes once and restarts polling
+    > E2E tests FAILED
