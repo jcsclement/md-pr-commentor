@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-008 |
-| **Status** | approved |
-| **Branch** | — |
+| **Status** | in-review |
+| **Branch** | `ralph/20261122-wo006-008-007` |
 | **PR** | — |
 | **Priority** | P2 |
 | **Size** | M |
@@ -55,11 +55,11 @@ Verified 2026-11-22 on `main` (`79ca398`):
 | AC-4 | Each thread card shows the badges from §3 (Open / Resolved / Outdated, replies, last activity); resolved threads are dimmed and collapsed, expandable | vitest `src/components/threadStatus.test.ts` (badge mapping, relative time with an injected clock) + e2e | ✅ |
 | AC-5 | The summary line shows open / resolved / outdated counts for the file; clicking a count filters the list, clicking again clears it | e2e | ✅ |
 | AC-6 | A comment being posted shows "Posting…"; on success it turns into the posted comment; on failure it shows "Failed", the reason, **Retry** (posts again with the same text and anchor) and **Discard** | vitest + e2e (POST intercepted to fail once, then succeed on Retry) | ✅ |
-| AC-7 | Auto-refresh: thread status reloads every 60 s while the tab is visible, pauses while hidden and refreshes on return; a status change on GitHub (e.g. resolved) appears without user action | e2e with Playwright's clock (`page.clock`) advancing 60 s and the comments response changed between polls; vitest for the scheduler (visibility, no overlap) | |
-| AC-8 | After a 429 / 403 / auth error, polling stops and the pane shows "Auto-refresh paused: <reason>" with Resume; Resume refreshes once and restarts polling | vitest + e2e | |
+| AC-7 | Auto-refresh: thread status reloads every 60 s while the tab is visible, pauses while hidden and refreshes on return; a status change on GitHub (e.g. resolved) appears without user action | e2e with Playwright's clock (`page.clock`) advancing 60 s and the comments response changed between polls; vitest for the scheduler (visibility, no overlap) | ✅ |
+| AC-8 | After a 429 / 403 / auth error, polling stops and the pane shows "Auto-refresh paused: <reason>" with Resume; Resume refreshes once and restarts polling | vitest + e2e | ✅ |
 | AC-9 | Manual check (product owner): resolve a thread on GitHub; within a minute the app shows it as Resolved without reloading | checklist in the PR description | |
-| AC-10 | Fast checks and e2e green; API docs regenerated | standard checks | |
-| AC-11 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) | |
+| AC-10 | Fast checks and e2e green; API docs regenerated | standard checks | ✅ |
+| AC-11 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) | ✅ |
 
 ## 5. Plan items for the Ralph loop
 

@@ -1,7 +1,8 @@
 // WO-005: select text or an image in the rendered file, write a comment, post it (AC-6, AC-7).
 import { expect, type Locator, type Page, test } from "./hermetic";
 
-const PR7 = "https://github.com/octo/handbook/pull/7";
+// PR 11 has PR 7's files but its own comment store: posting here never changes the threads other specs count.
+const PR7 = "https://github.com/octo/handbook/pull/11";
 const PR9 = "https://github.com/octo/handbook/pull/9";
 const open = (pr: string, file: string) => `/?pr=${encodeURIComponent(pr)}&file=${encodeURIComponent(file)}`;
 
@@ -77,7 +78,7 @@ test.describe("AC-7 — posting", () => {
     await expect(card).toContainText("line 3");
     await expect(card.getByRole("link", { name: "View on GitHub" })).toHaveAttribute(
       "href",
-      /^https:\/\/github\.com\/octo\/handbook\/pull\/7#discussion_r\d+$/,
+      /^https:\/\/github\.com\/octo\/handbook\/pull\/11#discussion_r\d+$/,
     );
     await expect(page.getByTestId("composer")).toHaveCount(0);
     await expect(intro).toHaveClass(/md-commented/);
@@ -102,7 +103,7 @@ test.describe("AC-7 — posting", () => {
   });
 
   test("a failure shows a Failed card in the list with the error reason", async ({ page }) => {
-    await page.route("**/api/prs/octo/handbook/7/comments", (route) =>
+    await page.route("**/api/prs/octo/handbook/11/comments", (route) =>
       route.fulfill({
         status: 422,
         json: { error: { code: "github_rejected", message: "GitHub rejected the comment: Validation Failed" } },

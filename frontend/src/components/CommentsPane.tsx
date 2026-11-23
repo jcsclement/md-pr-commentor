@@ -33,10 +33,13 @@ export interface CommentsPaneProps {
   focusedId: number | null;
   focusKey: number;
   refreshing: boolean;
+  autoRefreshPaused: boolean;
+  autoRefreshPauseReason: string | null;
   onSubmit: (body: string) => void;
   onCancel: () => void;
   onSelect: (id: number, range: { start: number; end: number } | null) => void;
   onRefresh: () => void;
+  onResumeAutoRefresh: () => void;
   onRetry: (localId: string) => void;
   onDiscard: (localId: string) => void;
 }
@@ -344,10 +347,13 @@ export function CommentsPane({
   focusedId,
   focusKey,
   refreshing,
+  autoRefreshPaused,
+  autoRefreshPauseReason,
   onSubmit,
   onCancel,
   onSelect,
   onRefresh,
+  onResumeAutoRefresh,
   onRetry,
   onDiscard,
 }: CommentsPaneProps) {
@@ -401,6 +407,19 @@ export function CommentsPane({
           {refreshing ? "…" : "↻"}
         </button>
       </div>
+      {autoRefreshPaused && (
+        <div className="auto-refresh-paused" role="alert" data-testid="auto-refresh-paused">
+          Auto-refresh paused{autoRefreshPauseReason ? `: ${autoRefreshPauseReason}` : ""}
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={onResumeAutoRefresh}
+            data-testid="resume-auto-refresh"
+          >
+            Resume
+          </button>
+        </div>
+      )}
       {threads.length > 0 && (
         <div className="thread-summary" data-testid="thread-summary">
           <button

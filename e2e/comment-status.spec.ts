@@ -1,5 +1,8 @@
 // WO-008-2: status badges, resolved collapse, summary filters, local delivery state (AC-4, AC-5, AC-6).
+// WO-008-3: auto-refresh (AC-7, AC-8).
 import { expect, type Locator, type Page, test } from "./hermetic";
+
+const AUTO_REFRESH_INTERVAL_MS = 60_000;
 
 // PR10 is a dedicated fixture for comment-status tests, isolated from comment.spec.ts (which uses PR7)
 // to prevent shared in-memory FakeProvider state from affecting thread counts.
@@ -300,5 +303,195 @@ test.describe("AC-6 — local delivery state", () => {
     await page.getByRole("button", { name: /README\.md/ }).click();
     await expect(page.getByTestId("pending-card")).toContainText("Failed");
     await expect(page.getByTestId("pending-card")).toContainText("Surviving draft.");
+  });
+});
+
+// Second response for AC-7: thread 1 is now resolved (was open in the first response).
+const AC7_SECOND_RESPONSE = {
+  threads: [
+    {
+      id: 1,
+      path: "README.md",
+      subject_type: "line",
+      start_line: null,
+      line: 3,
+      original_line: 3,
+      outdated: false,
+      author: "alice",
+      author_avatar_url: "",
+      body: "This intro could be clearer.",
+      created_at: "2026-11-20T09:00:00Z",
+      updated_at: "2026-11-23T10:00:00Z",
+      html_url: "https://github.com/octo/handbook/pull/10#discussion_r1",
+      is_own: false,
+      replies: [],
+      status: { resolved: true, outdated: false, replies: 0, last_activity: "2026-11-23T10:00:00Z" },
+    },
+    {
+      id: 3,
+      path: "README.md",
+      subject_type: "line",
+      start_line: 1,
+      line: 3,
+      original_line: 3,
+      outdated: false,
+      author: "bob",
+      author_avatar_url: "",
+      body: "These lines span a range.",
+      created_at: "2026-11-20T10:00:00Z",
+      updated_at: "2026-11-20T10:00:00Z",
+      html_url: "https://github.com/octo/handbook/pull/10#discussion_r3",
+      is_own: false,
+      replies: [],
+      status: { resolved: true, outdated: false, replies: 0, last_activity: "2026-11-20T10:00:00Z" },
+    },
+    {
+      id: 4,
+      path: "README.md",
+      subject_type: "file",
+      start_line: null,
+      line: null,
+      original_line: null,
+      outdated: false,
+      author: "carol",
+      author_avatar_url: "",
+      body: "File-level note about this document.",
+      created_at: "2026-11-20T11:00:00Z",
+      updated_at: "2026-11-20T11:00:00Z",
+      html_url: "https://github.com/octo/handbook/pull/10#discussion_r4",
+      is_own: false,
+      replies: [],
+      status: { resolved: false, outdated: false, replies: 0, last_activity: null },
+    },
+    {
+      id: 5,
+      path: "README.md",
+      subject_type: "line",
+      start_line: null,
+      line: null,
+      original_line: 2,
+      outdated: true,
+      author: "alice",
+      author_avatar_url: "",
+      body: "This line was removed by a later commit.",
+      created_at: "2026-11-19T08:00:00Z",
+      updated_at: "2026-11-19T08:00:00Z",
+      html_url: "https://github.com/octo/handbook/pull/10#discussion_r5",
+      is_own: false,
+      replies: [],
+      status: { resolved: false, outdated: true, replies: 0, last_activity: null },
+    },
+  ],
+  status_unavailable: null,
+};
+
+test.describe("AC-7 — auto-refresh every 60 s", () => {
+  test("thread status updates after 60 s without user action", async ({ page }) => {
+    let callCount = 0;
+    await page.route("**/api/prs/octo/handbook/10/comments**", async (route) => {
+      callCount++;
+      if (callCount >= 2) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(AC7_SECOND_RESPONSE),
+        });
+      }
+      return route.continue();
+    });
+
+    await page.clock.install();
+    await page.goto(open(PR10, "README.md"));
+    await waitForAnyThreads(page);
+
+    // Thread 1 starts as open
+    const thread1 = page
+      .locator(".pane-comments > ul.comment-list")
+      .getByTestId("thread-card")
+      .filter({ hasText: "This intro could be clearer." });
+    await expect(thread1.getByTestId("badge-open")).toBeVisible();
+
+    // Advance clock 60 s to trigger auto-refresh
+    await page.clock.runFor(AUTO_REFRESH_INTERVAL_MS);
+
+    // After auto-refresh, thread 1 is now resolved
+    await expect(thread1.getByTestId("badge-resolved")).toBeVisible();
+  });
+});
+
+test.describe("AC-8 — pause on rate-limit / auth error", () => {
+  test("polling stops after 429 and shows pause banner with Resume", async ({ page }) => {
+    let callCount = 0;
+    await page.route("**/api/prs/octo/handbook/10/comments**", async (route) => {
+      callCount++;
+      if (callCount >= 2) {
+        return route.fulfill({
+          status: 429,
+          contentType: "application/json",
+          body: JSON.stringify({
+            error: { code: "rate_limited", message: "API rate limit exceeded." },
+          }),
+        });
+      }
+      return route.continue();
+    });
+
+    await page.clock.install();
+    await page.goto(open(PR10, "README.md"));
+    await waitForAnyThreads(page);
+
+    // Advance 60 s → auto-refresh fires → 429 response → pause
+    await page.clock.runFor(AUTO_REFRESH_INTERVAL_MS);
+
+    const banner = page.getByTestId("auto-refresh-paused");
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText("Auto-refresh paused");
+    await expect(banner).toContainText("API rate limit exceeded.");
+    await expect(banner.getByTestId("resume-auto-refresh")).toBeVisible();
+  });
+
+  test("Resume clears the banner, refreshes once and restarts polling", async ({ page }) => {
+    let callCount = 0;
+    await page.route("**/api/prs/octo/handbook/10/comments**", async (route) => {
+      callCount++;
+      if (callCount === 2) {
+        return route.fulfill({
+          status: 429,
+          contentType: "application/json",
+          body: JSON.stringify({
+            error: { code: "rate_limited", message: "API rate limit exceeded." },
+          }),
+        });
+      }
+      return route.continue();
+    });
+
+    await page.clock.install();
+    await page.goto(open(PR10, "README.md"));
+    await waitForAnyThreads(page);
+
+    await page.clock.runFor(AUTO_REFRESH_INTERVAL_MS);
+    const banner = page.getByTestId("auto-refresh-paused");
+    await expect(banner).toBeVisible();
+
+    // Set up waitForResponse BEFORE clicking Resume so we capture the full HTTP response.
+    // The route handler increments callCount before the response body arrives, so we must
+    // wait for the actual response (not just the route handler) to ensure scheduleNext() has
+    // been called before we advance the fake clock.
+    const resumeResponseDone = page.waitForResponse((r) => r.url().includes("comments"));
+    const countBefore = callCount;
+    await banner.getByTestId("resume-auto-refresh").click();
+    await resumeResponseDone;
+
+    // Banner disappears and a new request was made
+    await expect(banner).not.toBeVisible();
+    expect(callCount).toBeGreaterThan(countBefore);
+
+    // Polling restarted: another 60 s → another request
+    const countAfterResume = callCount;
+    await page.clock.runFor(AUTO_REFRESH_INTERVAL_MS);
+    await expect(async () => {
+      expect(callCount).toBeGreaterThan(countAfterResume);
+    }).toPass();
   });
 });

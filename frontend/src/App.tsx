@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { api, ApiError, type CommentIn, type CommentOut, type FileOut, type Health, type PrOut, type ThreadOut, newRequestId } from "./api";
+import { useAutoRefresh } from "./hooks/useAutoRefresh";
 import { CommentsPane, type Draft, type PendingComment } from "./components/CommentsPane";
 import { DocumentPane, type FocusRange } from "./components/DocumentPane";
 import { threadRange } from "./components/threadUtils";
@@ -132,20 +133,33 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fileKey]);
 
-  function refreshThreads() {
-    if (!fileKey || !prRef || !selectedFile) return;
+  function refreshThreadsAsync(): Promise<void> {
+    if (!fileKey || !prRef || !selectedFile) return Promise.resolve();
     const key = fileKey;
     const { owner, repo, number } = prRef;
     const path = selectedFile;
     setThreadsRefreshing(true);
-    api.getThreads(owner, repo, number, path).then(
+    return api.getThreads(owner, repo, number, path).then(
       (data) => {
         setThreadsByFile((all) => ({ ...all, [key]: data.threads }));
         setThreadsRefreshing(false);
       },
-      () => setThreadsRefreshing(false),
+      (err) => {
+        setThreadsRefreshing(false);
+        throw err;
+      },
     );
   }
+
+  function refreshThreads() {
+    refreshThreadsAsync().catch(() => {});
+  }
+
+  const {
+    paused: autoRefreshPaused,
+    pauseReason: autoRefreshPauseReason,
+    resume: resumeAutoRefresh,
+  } = useAutoRefresh(refreshThreadsAsync, fileKey);
   const fileComments = useMemo(() => (fileKey ? (commentsByFile[fileKey] ?? []) : []), [commentsByFile, fileKey]);
   const fileThreads = useMemo(() => (fileKey ? (threadsByFile[fileKey] ?? []) : []), [threadsByFile, fileKey]);
   const filePendingComments = useMemo(
@@ -407,6 +421,8 @@ export default function App() {
           focusedId={focusedCommentId}
           focusKey={focusKey}
           refreshing={threadsRefreshing}
+          autoRefreshPaused={autoRefreshPaused}
+          autoRefreshPauseReason={autoRefreshPauseReason}
           onSubmit={postComment}
           onCancel={() => setDraft(null)}
           onSelect={(id, range) => {
@@ -414,6 +430,7 @@ export default function App() {
             if (range) setFocus({ start: range.start, end: range.end, key: Date.now() });
           }}
           onRefresh={refreshThreads}
+          onResumeAutoRefresh={resumeAutoRefresh}
           onRetry={retryComment}
           onDiscard={discardComment}
         />
