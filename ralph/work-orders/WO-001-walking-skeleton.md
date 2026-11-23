@@ -54,6 +54,7 @@ Empty folder `C:\Users\GiftlinSelwynClement\tools\md-pr-commenter`, verified 202
 | AC-7 | The frontend shows the PR-link form and the three panes (files · rendered doc · comments) and the backend status | `npm run build`; manual check in the browser | ✅ |
 | AC-8 | `scripts\test.ps1` runs all fast checks and exits non-zero on any failure | run it | ✅ |
 | AC-9 | Ralph setup: `ralph/README.md`, prompts, plan, `loop.ps1` (worktree, checks, protected paths, stop file, dry run), work orders + dashboard | `.\ralph\loop.ps1 -DryRun`; `.\scripts\wo-dashboard.ps1` | ✅ |
+| AC-10 | Lint (ruff, ruff format, ESLint, tsc) and hermetic guards (backend network/DNS/env/.env/leftover-file guards with their own tests, random order; vitest fetch block; e2e network-guarded fixture, backend without `.env`) run in `scripts\test.ps1` / `scripts\e2e.ps1` | `tests/test_no_network.py`, `src/test/hermetic.test.ts`, `e2e/hermetic.spec.ts` | ✅ |
 
 ## 5. Plan items for the Ralph loop
 
@@ -73,6 +74,8 @@ AC-2, AC-3); frontend `src/prUrl.test.ts` (AC-7).
 (inbound requests recorded with route template, `/api/observability/calls`; AC-2), `test_api_docs.py` (AC-5).
 
 **Guardrails**: `backend/tests/test_no_network.py` (AC-6).
+
+All tests are **hermetic** (AGENTS.md rule 3: offline, any order, no `backend/.env`, no leftovers; e2e specs import from `./hermetic`) and the code is **lint-clean** (rule 9).
 
 ## 8. Out of scope
 

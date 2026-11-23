@@ -63,7 +63,10 @@ class CodeHostProvider(ABC):
 
     @abstractmethod
     def parse_url(self, url: str) -> PullRequestRef:
-        """Turn a pull request link into a reference; raise ProviderError(422, 'invalid_pr_url', ...) if it isn't one."""
+        """Turn a pull request link into a reference.
+
+        Raises ProviderError(422, 'invalid_pr_url', ...) if it isn't one.
+        """
 
     @abstractmethod
     def get_pull_request(self, ref: PullRequestRef) -> PullRequest:

@@ -8,13 +8,16 @@ You are the BUILD station of a Ralph loop for this repository. Do exactly ONE pl
    (`backend/tests/unit/`, `frontend/src/**/*.test.ts`) and integration tests (`backend/tests/integration/` with the
    `client` and `github_client` fixtures; `e2e/*.spec.ts` for UI) that the work order's §7 lists for this item's
    ACs. Write tests first where you can. An item that changes source without adding or changing tests is rejected
-   by the driver. Follow every standing rule in `AGENTS.md`, in particular:
+   by the driver. Tests must be **hermetic** (rule 3): use the fake provider, `github_client`/stubbed responses,
+   `tmp_path`, `vi.stubGlobal("fetch", …)`, and in e2e import `test`/`expect` from `./hermetic` — never the network,
+   the real clock or `backend/.env`. Code must be **lint-clean** (rule 9): run the auto-fix command from `AGENTS.md`
+   before the checks. Follow every standing rule in `AGENTS.md`, in particular:
    - every outbound call to a code host goes through `app.observability.record_call`;
    - API changes ⇒ run `.\scripts\api-docs.ps1` and include `docs/apis/`;
    - tests use the fake provider (add fixtures under `backend/app/providers/fixtures/`), never the network;
    - LF line endings; no secrets; never open `backend/.env`.
-4. Run `.\scripts\test.ps1` (backend unit, backend integration, guardrails, frontend unit, type-check, build) until
-   it is green. If the item touches the UI, also try `.\scripts\e2e.ps1`; if your sandbox blocks it, say so in the
+4. Run `.\scripts\test.ps1` (lint, hermetic guardrails, backend unit + integration, frontend unit, type-check,
+   build) until it is green. If the item touches the UI, also try `.\scripts\e2e.ps1`; if your sandbox blocks it, say so in the
    plan note — the driver runs it after every item and discards the item if it is red.
 5. Update `ralph/IMPLEMENTATION_PLAN.md`: mark the item `[x]` with a one-line note (what you did, anything the next
    iteration should know). In the work order, tick (✅) only the ACs you proved with a passing test, and set its

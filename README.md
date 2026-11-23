@@ -39,13 +39,14 @@ Without a token, set `PROVIDER=fake` to run against built-in sample PRs (this is
 ## Checks
 
 ```powershell
-.\scripts\test.ps1           # fast checks: backend unit + integration + guardrails, frontend unit, type-check, build
-.\scripts\e2e.ps1            # Playwright end-to-end suite (fake provider)
+.\scripts\test.ps1           # fast checks: lint, hermetic guardrails, backend unit + integration, frontend unit, build
+.\scripts\e2e.ps1            # Playwright end-to-end suite (fake provider, network-guarded, type-checked specs)
 .\scripts\api-docs.ps1       # regenerate docs/apis after any API change (a test fails until you do)
 ```
 
-Every work order ships **unit and integration tests** (AGENTS.md rule 7). The Ralph driver rejects an item that
-changes source without tests, and runs every layer, e2e included, after every item.
+Every work order ships **unit and integration tests** (AGENTS.md rule 7), all **hermetic** (rule 3: offline, any
+order, never your `backend/.env`, nothing left behind), on **lint-clean** code (rule 9: ruff, ESLint, tsc). The Ralph
+driver rejects an item that changes source without tests, and runs every layer, e2e included, after every item.
 
 ## How it is built
 

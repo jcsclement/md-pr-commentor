@@ -1,6 +1,6 @@
 """Code-host providers. API code depends on ``CodeHostProvider`` only (AGENTS.md rule 5)."""
 
-from .base import ChangedFile, CodeHostProvider, PullRequest, PullRequestRef, ProviderError
+from .base import ChangedFile, CodeHostProvider, ProviderError, PullRequest, PullRequestRef
 from .registry import get_provider
 
 __all__ = ["ChangedFile", "CodeHostProvider", "PullRequest", "PullRequestRef", "ProviderError", "get_provider"]

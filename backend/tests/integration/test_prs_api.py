@@ -1,4 +1,7 @@
-"""Integration tests: GET /api/prs through the app with the fake and the (stubbed) GitHub provider (WO-002, AC-2, AC-3, AC-5)."""
+"""Integration tests: GET /api/prs through the app, fake and (canned-HTTP) GitHub provider.
+
+WO-002, AC-2, AC-3, AC-5.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +10,7 @@ import httpx
 from app.observability import get_recorder
 
 # ---- AC-2: GET /api/prs returns PR + Markdown files only -------------------
+
 
 def test_get_prs_returns_pr_summary(client):
     r = client.get("/api/prs", params={"url": "https://github.com/octo/handbook/pull/7"})
@@ -56,6 +60,7 @@ def test_get_prs_missing_url_param_is_422(client):
 
 # ---- AC-5: observability records for one GET /api/prs -----------------------
 
+
 def test_get_prs_records_outbound_calls(client):
     client.get("/api/prs", params={"url": "https://github.com/octo/handbook/pull/7"})
     routes = {r.route for r in get_recorder().recent(kind="outbound")}
@@ -72,15 +77,20 @@ def test_get_prs_outbound_records_have_status_200(client):
 
 # ---- AC-3 end to end: GitHub errors reach the client as the envelope -------
 
+
 def test_github_404_reaches_client_as_envelope(github_client):
     client = github_client([httpx.Response(404, json={"message": "Not Found"})])
     r = client.get("/api/prs", params={"url": "https://github.com/o/r/pull/9"})
     assert r.status_code == 404
-    assert r.json() == {"error": {"code": "pr_not_found", "message": "Pull request not found or the token can't see it."}}
+    assert r.json() == {
+        "error": {"code": "pr_not_found", "message": "Pull request not found or the token can't see it."}
+    }
 
 
 def test_github_rate_limit_reaches_client_as_429(github_client):
-    client = github_client([httpx.Response(403, headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1700000000"})])
+    client = github_client(
+        [httpx.Response(403, headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1700000000"})]
+    )
     r = client.get("/api/prs", params={"url": "https://github.com/o/r/pull/9"})
     assert r.status_code == 429 and r.json()["error"]["code"] == "rate_limited"
     out = get_recorder().recent(kind="outbound")

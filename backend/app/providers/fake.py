@@ -11,7 +11,7 @@ from pathlib import Path
 
 from app.observability import record_call
 
-from .base import ChangedFile, CodeHostProvider, PullRequest, ProviderError, PullRequestRef
+from .base import ChangedFile, CodeHostProvider, ProviderError, PullRequest, PullRequestRef
 from .github import GitHubProvider
 
 _FIXTURES_DIR = Path(__file__).parent / "fixtures"

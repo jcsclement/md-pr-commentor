@@ -7,12 +7,13 @@ import threading
 import time
 import uuid
 from collections import deque
+from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Iterator, Literal
+from typing import Literal
 
 _correlation_id: ContextVar[str | None] = ContextVar("correlation_id", default=None)
 
@@ -40,7 +41,7 @@ class CallRecord:
     method: str
     route: str  # route template, e.g. "/repos/{owner}/{repo}/pulls/{number}" — never a filled-in URL with secrets
     correlation_id: str
-    started_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    started_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
     status: int | None = None
     duration_ms: float | None = None
     rate_limit_remaining: int | None = None
