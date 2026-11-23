@@ -5,7 +5,7 @@
 | **Id** | WO-002 |
 | **Status** | in-review |
 | **Branch** | `ralph/plan-20261122` |
-| **PR** | — |
+| **PR** | Giftlin2026/md-pr-commenter#1 |
 | **Priority** | P1 |
 | **Size** | M |
 | **Source** | Product owner request in chat, 2026-11-22 (features 2 and 4: "user provides a GitHub PR link"; "left pane lists all .md files changed in the PR") |
