@@ -173,3 +173,21 @@ def test_get_file_outbound_calls_all_200(client):
     client.get("/api/prs/octo/handbook/7/file", params={"path": "README.md"})
     outbound = get_recorder().recent(kind="outbound")
     assert all(r.status == 200 for r in outbound)
+
+
+def test_file_without_patch_has_no_changed_lines(client):
+    """AC-2 / AC-6: GitHub sent no diff (PR 9) -> has_patch false, no changed or commentable lines."""
+    r = client.get("/api/prs/octo/handbook/9/file", params={"path": "docs/reference.md"})
+    assert r.status_code == 200
+    data = r.json()
+    assert data["has_patch"] is False
+    assert data["changed_lines"] == [] and data["commentable_lines"] == []
+    assert data["text"].startswith("# Reference")
+
+
+def test_guide_fixture_changed_lines_cover_every_line(client):
+    """AC-2: an added file (docs/guide.md) has every line changed, matching its text."""
+    r = client.get("/api/prs/octo/handbook/7/file", params={"path": "docs/guide.md"})
+    data = r.json()
+    lines = data["text"].rstrip("\n").split("\n")
+    assert data["changed_lines"] == list(range(1, len(lines) + 1))

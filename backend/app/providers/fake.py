@@ -20,12 +20,14 @@ _FIXTURES_DIR = Path(__file__).parent / "fixtures"
 _PR_FIXTURES: dict[tuple[str, str, int], tuple[str, str]] = {
     ("octo", "handbook", 7): ("pr_7.json", "pr_7_files.json"),
     ("octo", "handbook", 8): ("pr_8.json", "pr_8_files.json"),
+    ("octo", "handbook", 9): ("pr_9.json", "pr_9_files.json"),
 }
 
 # Maps (owner, repo, number) → file-content fixture (path → text) or None
 _FILE_CONTENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
     ("octo", "handbook", 7): "pr_7_file_content.json",
     ("octo", "handbook", 8): None,
+    ("octo", "handbook", 9): "pr_9_file_content.json",
 }
 
 _ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"

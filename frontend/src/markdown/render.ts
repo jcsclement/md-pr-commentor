@@ -1,0 +1,116 @@
+// Markdown → sanitised HTML for the middle pane (WO-003). Pure module: no React, no fetching.
+//
+// Every rendered block element carries data-line-start / data-line-end (1-based, inclusive source lines; AC-5), the
+// basis for anchoring comments (WO-005). "Leaf" blocks (headings, paragraphs, code, table rows, rules, HTML blocks and
+// tight list items) also get the class md-block, and md-changed when they contain a line the PR changed (AC-6).
+import DOMPurify from "dompurify";
+import hljs from "highlight.js/lib/common";
+import MarkdownIt, { type MarkdownIt as MarkdownItInstance, type StateCore, type Token } from "markdown-it";
+import footnote from "markdown-it-footnote";
+
+export interface RenderOptions {
+  /** Source lines (1-based) added by the PR; blocks containing one are marked md-changed. */
+  changedLines?: readonly number[];
+}
+
+const LEAF_TYPES = new Set([
+  "heading_open",
+  "paragraph_open",
+  "fence",
+  "code_block",
+  "hr",
+  "html_block",
+  "tr_open",
+]);
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function highlight(code: string, lang: string): string {
+  if (lang && hljs.getLanguage(lang)) {
+    return hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
+  }
+  return escapeHtml(code);
+}
+
+/** GitHub-style task lists: "- [ ] x" / "- [x] x" become disabled checkboxes. */
+const taskLists = (md: MarkdownItInstance): void => {
+  md.core.ruler.after("inline", "task_lists", (state: StateCore) => {
+    const tokens = state.tokens;
+    for (let i = 2; i < tokens.length; i++) {
+      const inline = tokens[i];
+      if (inline.type !== "inline" || tokens[i - 1].type !== "paragraph_open" || tokens[i - 2].type !== "list_item_open") {
+        continue;
+      }
+      const m = /^\[([ xX])\]\s+/.exec(inline.content);
+      const first = inline.children?.[0];
+      if (!m || !first || first.type !== "text") continue;
+      first.content = first.content.replace(/^\[([ xX])\]\s+/, "");
+      const box = new state.Token("html_inline", "", 0);
+      box.content = `<input type="checkbox" class="task-list-item-checkbox" disabled${m[1] === " " ? "" : " checked"}> `;
+      inline.children!.unshift(box);
+      tokens[i - 2].attrJoin("class", "task-list-item");
+    }
+  });
+}
+
+/** data-line-start/end on every block token with a source map; md-block / md-changed on leaf blocks. */
+const sourceLines = (md: MarkdownItInstance): void => {
+  md.core.ruler.push("source_lines", (state: StateCore) => {
+    const changed: Set<number> = (state.env as { changedLines?: Set<number> })?.changedLines ?? new Set<number>();
+    const listItems: Token[] = [];
+    const mark = (token: Token) => {
+      if (!token.map) return;
+      token.attrJoin("class", "md-block");
+      const [start, end] = [token.map[0] + 1, token.map[1]];
+      for (let line = start; line <= end; line++) {
+        if (changed.has(line)) {
+          token.attrJoin("class", "md-changed");
+          break;
+        }
+      }
+    };
+    for (const token of state.tokens) {
+      if (token.map && token.nesting >= 0 && token.type !== "inline") {
+        token.attrSet("data-line-start", String(token.map[0] + 1));
+        token.attrSet("data-line-end", String(Math.max(token.map[0] + 1, token.map[1])));
+      }
+      if (token.type === "list_item_open") listItems.push(token);
+      if (token.type === "list_item_close") listItems.pop();
+      if (token.type === "paragraph_open" && token.hidden) {
+        // Tight list: the paragraph renders no tag, so the list item is the leaf block.
+        const item = listItems[listItems.length - 1];
+        if (item && !String(item.attrGet("class") ?? "").includes("md-block")) mark(item);
+        continue;
+      }
+      if (LEAF_TYPES.has(token.type)) mark(token);
+    }
+  });
+}
+
+const md = new MarkdownIt({ html: true, linkify: true, typographer: false, highlight })
+  .use(footnote)
+  .use(taskLists)
+  .use(sourceLines);
+
+// Fenced code: keep the source-line attributes on <pre> (the default renderer drops them).
+md.renderer.rules.fence = (tokens, idx, options, _env, self) => {
+  const token = tokens[idx];
+  const lang = token.info.trim().split(/\s+/)[0] ?? "";
+  const code = options.highlight ? options.highlight(token.content, lang, "") : escapeHtml(token.content);
+  const langClass = lang ? ` class="hljs language-${escapeHtml(lang)}"` : ` class="hljs"`;
+  return `<pre${self.renderAttrs(token)}><code${langClass}>${code}</code></pre>\n`;
+};
+md.renderer.rules.code_block = (tokens, idx, _options, _env, self) =>
+  `<pre${self.renderAttrs(tokens[idx])}><code class="hljs">${escapeHtml(tokens[idx].content)}</code></pre>\n`;
+
+/** Renders Markdown to HTML that is safe to insert: no scripts, no event handlers, no javascript: URLs (AC-4). */
+export function renderMarkdown(source: string, options: RenderOptions = {}): string {
+  const html = md.render(source, { changedLines: new Set(options.changedLines ?? []) });
+  return DOMPurify.sanitize(html, {
+    ADD_ATTR: ["target"],
+    FORBID_TAGS: ["style", "form", "iframe", "object", "embed"],
+    FORBID_ATTR: ["style"],
+  });
+}

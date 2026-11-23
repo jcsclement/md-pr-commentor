@@ -12,7 +12,7 @@ proves its test-layer AC. `- [ ]` open · `- [x]` done · `- [!]` blocked (`NEED
 ## WO-003 — Render the selected Markdown file at PR head (middle pane)
 
 - [x] WO-003-1 (S, backend/app/providers/ + backend/app/api/prs.py + backend/app/diff.py): `get_file` on CodeHostProvider/GitHubProvider/FakeProvider; diff.py parse_patch; GET .../file route; fixture pr_7_file_content.json; unit tests/unit/test_diff.py + test_file_provider.py + integration tests/integration/test_file_api.py; API docs regenerated; 84 backend tests green. Next: WO-003-2 adds the frontend markdown renderer.
-- [ ] WO-003-2 (M, frontend/src/markdown/ + frontend/src/components/ + e2e/): `frontend/src/markdown/` pure module — `markdown-it` with GFM plugins (tables, strikethrough, task lists, autolinks, footnotes), `highlight.js` for fenced code, `DOMPurify` sanitisation (no `<script>`, no `on*=`, no `javascript:` URLs), source-line plugin emitting `data-line-start`/`data-line-end` on every block; middle pane with loading and error states, scroll position preserved per file per session; green margin bar on blocks containing changed lines, "Changed blocks only" toggle dimming unchanged blocks; note when `has_patch` is false; vitest on renderer (AC-4, AC-5, AC-6) and e2e on sample `README.md` (AC-6, AC-7). Acceptance: AC-4..AC-8, AC-9 of ralph/work-orders/WO-003-render-md-at-head.md
+- [x] WO-003-2 (M, frontend/src/markdown/ + frontend/src/components/ + e2e/): `frontend/src/markdown/` pure module — `markdown-it` with GFM plugins (tables, strikethrough, task lists, autolinks, footnotes), `highlight.js` for fenced code, `DOMPurify` sanitisation (no `<script>`, no `on*=`, no `javascript:` URLs), source-line plugin emitting `data-line-start`/`data-line-end` on every block; middle pane with loading and error states, scroll position preserved per file per session; green margin bar on blocks containing changed lines, "Changed blocks only" toggle dimming unchanged blocks; note when `has_patch` is false; vitest on renderer (AC-4, AC-5, AC-6) and e2e on sample `README.md` (AC-6, AC-7). Acceptance: AC-4..AC-8, AC-9 of ralph/work-orders/WO-003-render-md-at-head.md
 
 ## WO-004 — Relative images and links work, including private repositories
 
@@ -35,11 +35,4 @@ proves its test-layer AC. `- [ ]` open · `- [x]` done · `- [!]` blocked (`NEED
 
 - note: iteration 1 of run 20261122-wo003 failed and was discarded (WO-003-2: added markdown-it+highlight.js+DOMPurify renderer with source-line plugin, markChangedBlocks helper, MarkdownPane component (loading/error/scroll/changed markers/toggle), api.getFile, 22 vitest + e2e/render.spec.ts; npm deps: markdown-it highlight.js dompurify markdown-it-footnote markdown-it-task-lists jsdom @types/dompurify).
 
-- note: iteration 1 of run 20261122-wo003 failed and was discarded: agent exited with 1. Summary: ralph: iteration 1 of 20261122-wo003 (no summary written)
-  - The attempt is saved as `ralph/runs/20261122-wo003-iter1.patch` (apply with `git apply`, then fix what failed).
-
-- note: iteration 2 of run 20261122-wo003 failed and was discarded: agent exited with 1. Summary: ralph: iteration 2 of 20261122-wo003 (no summary written)
-  - The attempt is saved as `ralph/runs/20261122-wo003-iter2.patch` (apply with `git apply`, then fix what failed).
-
-- note: iteration 3 of run 20261122-wo003 failed and was discarded: agent exited with 1. Summary: ralph: iteration 3 of 20261122-wo003 (no summary written)
-  - The attempt is saved as `ralph/runs/20261122-wo003-iter3.patch` (apply with `git apply`, then fix what failed).
+- note: WO-003-2 built by hand in the setup session (2026-11-22) after iterations 1-3 of run 20261122-wo003 hit the Claude usage limit (429), which the driver now treats as a stop, not a failure. Renderer in `frontend/src/markdown/render.ts` (markdown-it + footnote + own task-list and source-line plugins, highlight.js, DOMPurify); middle pane `frontend/src/components/DocumentPane.tsx`; sample PR 9 fixture has a file without a diff.

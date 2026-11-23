@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api, ApiError, type Health, type PrOut } from "./api";
+import { DocumentPane } from "./components/DocumentPane";
 import { parsePrUrl } from "./prUrl";
 
 function groupByFolder(files: PrOut["markdown_files"]): [string, PrOut["markdown_files"]][] {
@@ -88,6 +89,7 @@ export default function App() {
   }
 
   const groups = pr ? groupByFolder(pr.markdown_files) : null;
+  const prRef = pr ? parsePrUrl(pr.html_url) : null;
 
   return (
     <div className="app">
@@ -210,9 +212,19 @@ export default function App() {
             </>
           )}
         </nav>
-        <section className="pane pane-doc" aria-label="Rendered Markdown">
-          <p className="muted">Select a file to render it here.</p>
-        </section>
+        {prRef ? (
+          <DocumentPane
+            key={`${prRef.owner}/${prRef.repo}#${prRef.number}:${selectedFile ?? ""}`}
+            owner={prRef.owner}
+            repo={prRef.repo}
+            number={prRef.number}
+            path={selectedFile}
+          />
+        ) : (
+          <section className="pane pane-doc" aria-label="Rendered Markdown">
+            <p className="muted">Select a file to render it here.</p>
+          </section>
+        )}
         <aside className="pane pane-comments" aria-label="Comments">
           <h2>Comments</h2>
           <p className="muted">Select text or an image in the document to comment.</p>
