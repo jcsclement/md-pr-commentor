@@ -24,3 +24,34 @@ body { margin: 0; }
 .pane h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 8px; }
 .pane-doc { background: #fff; }
 .muted { color: var(--muted); font-size: 14px; }
+
+/* PR header */
+.pr-header { display: flex; align-items: baseline; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.pr-state { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; text-transform: capitalize;
+  background: #dafbe1; color: #1a7f37; border: 1px solid #82cfaa; }
+.pr-state[data-state="closed"] { background: #ffebe9; color: #82071e; border-color: #ff818266; }
+.pr-state[data-state="merged"] { background: #fbefff; color: #6e40c9; border-color: #d8b9ff; }
+.pr-title { font-size: 13px; font-weight: 500; color: #1f2328; text-decoration: none; }
+.pr-title:hover { text-decoration: underline; }
+.pr-number { color: var(--muted); font-weight: 400; }
+
+/* File list */
+.file-list { list-style: none; margin: 0; padding: 0; }
+.folder-group { margin-bottom: 2px; }
+.folder-group ul { list-style: none; margin: 0; padding: 0; }
+.folder-name { font-size: 11px; font-weight: 600; color: var(--muted); padding: 4px 0 2px; text-transform: none; letter-spacing: 0; }
+
+.file-item { margin: 1px 0; }
+.file-link { display: flex; align-items: center; gap: 5px; width: 100%; background: none; border: none; border-radius: 4px;
+  padding: 3px 6px; text-align: left; cursor: pointer; font: inherit; color: #1f2328; }
+.file-link:hover { background: #f6f8fa; }
+.file-item.file-active .file-link { background: #ddf4ff; }
+.file-item.file-removed .file-link { color: var(--muted); cursor: default; }
+.file-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Status badges */
+.badge { font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 3px; flex-shrink: 0; }
+.badge-added { background: #dafbe1; color: #1a7f37; }
+.badge-modified { background: #ddf4ff; color: #0969da; }
+.badge-renamed { background: #fff8c5; color: #9a6700; }
+.badge-removed { background: #ffebe9; color: #82071e; }
