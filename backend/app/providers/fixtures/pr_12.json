@@ -1,0 +1,9 @@
+{
+  "number": 12,
+  "title": "Update documentation (reply / edit / delete sandbox)",
+  "state": "open",
+  "author": "alice",
+  "base_sha": "abc0001000000000000000000000000000000000",
+  "head_sha": "abc0002000000000000000000000000000000000",
+  "html_url": "https://github.com/octo/handbook/pull/12"
+}

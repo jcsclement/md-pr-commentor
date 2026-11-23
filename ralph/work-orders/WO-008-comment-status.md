@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-008 |
-| **Status** | approved |
-| **Branch** | — |
-| **PR** | — |
+| **Status** | in-review |
+| **Branch** | `ralph/20261122-wo006-008-007` |
+| **PR** | Giftlin2026/md-pr-commenter#5 |
 | **Priority** | P2 |
 | **Size** | M |
 | **Source** | Product owner request in chat, 2026-11-22 ("add a work order to show the status of the comments as well on the right"); design answers below |
@@ -49,17 +49,17 @@ Verified 2026-11-22 on `main` (`79ca398`):
 
 | Id | Criterion | How it is checked | Done |
 |---|---|---|---|
-| AC-1 | Provider method `list_thread_status(ref)` returns, per review thread, root comment id, path, resolved, outdated, reply count and last-activity time; GitHub via one paged GraphQL query (cursor pagination, ≤ 100 threads per page); fake from fixtures with resolved, outdated and multi-reply threads | unit `tests/unit/test_thread_status_provider.py` (stubbed GraphQL responses incl. 2 pages and a GraphQL `errors` payload) | |
-| AC-2 | `GET /api/prs/{owner}/{repo}/{number}/comments?path=` (WO-006) includes per thread `status: {resolved, outdated, replies, last_activity}`; a GraphQL failure degrades to threads without status plus a `status_unavailable` reason, not a 5xx | integration `tests/integration/test_comment_status_api.py` (fake and `github_client`) | |
-| AC-3 | GraphQL calls are recorded by observability as `POST /graphql` with the operation name (`ReviewThreadStatus`) as the route; no query variables, bodies or comment text in records | integration test asserting the record | |
-| AC-4 | Each thread card shows the badges from §3 (Open / Resolved / Outdated, replies, last activity); resolved threads are dimmed and collapsed, expandable | vitest `src/components/threadStatus.test.ts` (badge mapping, relative time with an injected clock) + e2e | |
-| AC-5 | The summary line shows open / resolved / outdated counts for the file; clicking a count filters the list, clicking again clears it | e2e | |
-| AC-6 | A comment being posted shows "Posting…"; on success it turns into the posted comment; on failure it shows "Failed", the reason, **Retry** (posts again with the same text and anchor) and **Discard** | vitest + e2e (POST intercepted to fail once, then succeed on Retry) | |
-| AC-7 | Auto-refresh: thread status reloads every 60 s while the tab is visible, pauses while hidden and refreshes on return; a status change on GitHub (e.g. resolved) appears without user action | e2e with Playwright's clock (`page.clock`) advancing 60 s and the comments response changed between polls; vitest for the scheduler (visibility, no overlap) | |
-| AC-8 | After a 429 / 403 / auth error, polling stops and the pane shows "Auto-refresh paused: <reason>" with Resume; Resume refreshes once and restarts polling | vitest + e2e | |
+| AC-1 | Provider method `list_thread_status(ref)` returns, per review thread, root comment id, path, resolved, outdated, reply count and last-activity time; GitHub via one paged GraphQL query (cursor pagination, ≤ 100 threads per page); fake from fixtures with resolved, outdated and multi-reply threads | unit `tests/unit/test_thread_status_provider.py` (stubbed GraphQL responses incl. 2 pages and a GraphQL `errors` payload) | ✅ |
+| AC-2 | `GET /api/prs/{owner}/{repo}/{number}/comments?path=` (WO-006) includes per thread `status: {resolved, outdated, replies, last_activity}`; a GraphQL failure degrades to threads without status plus a `status_unavailable` reason, not a 5xx | integration `tests/integration/test_comment_status_api.py` (fake and `github_client`) | ✅ |
+| AC-3 | GraphQL calls are recorded by observability as `POST /graphql` with the operation name (`ReviewThreadStatus`) as the route; no query variables, bodies or comment text in records | integration test asserting the record | ✅ |
+| AC-4 | Each thread card shows the badges from §3 (Open / Resolved / Outdated, replies, last activity); resolved threads are dimmed and collapsed, expandable | vitest `src/components/threadStatus.test.ts` (badge mapping, relative time with an injected clock) + e2e | ✅ |
+| AC-5 | The summary line shows open / resolved / outdated counts for the file; clicking a count filters the list, clicking again clears it | e2e | ✅ |
+| AC-6 | A comment being posted shows "Posting…"; on success it turns into the posted comment; on failure it shows "Failed", the reason, **Retry** (posts again with the same text and anchor) and **Discard** | vitest + e2e (POST intercepted to fail once, then succeed on Retry) | ✅ |
+| AC-7 | Auto-refresh: thread status reloads every 60 s while the tab is visible, pauses while hidden and refreshes on return; a status change on GitHub (e.g. resolved) appears without user action | e2e with Playwright's clock (`page.clock`) advancing 60 s and the comments response changed between polls; vitest for the scheduler (visibility, no overlap) | ✅ |
+| AC-8 | After a 429 / 403 / auth error, polling stops and the pane shows "Auto-refresh paused: <reason>" with Resume; Resume refreshes once and restarts polling | vitest + e2e | ✅ |
 | AC-9 | Manual check (product owner): resolve a thread on GitHub; within a minute the app shows it as Resolved without reloading | checklist in the PR description | |
-| AC-10 | Fast checks and e2e green; API docs regenerated | standard checks | |
-| AC-11 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) | |
+| AC-10 | Fast checks and e2e green; API docs regenerated | standard checks | ✅ |
+| AC-11 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) | ✅ |
 
 ## 5. Plan items for the Ralph loop
 

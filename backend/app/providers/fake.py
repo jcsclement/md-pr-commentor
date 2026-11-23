@@ -15,12 +15,15 @@ from .base import (
     ChangedFile,
     CodeHostProvider,
     CommentAnchor,
+    CommentReply,
+    CommentThread,
     ProviderError,
     PullRequest,
     PullRequestRef,
     ReviewComment,
+    ThreadStatus,
 )
-from .github import GitHubProvider  # parse_url reuse only
+from .github import GitHubProvider, _build_threads  # parse_url reuse only
 
 _FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -29,6 +32,12 @@ _PR_FIXTURES: dict[tuple[str, str, int], tuple[str, str]] = {
     ("octo", "handbook", 7): ("pr_7.json", "pr_7_files.json"),
     ("octo", "handbook", 8): ("pr_8.json", "pr_8_files.json"),
     ("octo", "handbook", 9): ("pr_9.json", "pr_9_files.json"),
+    ("octo", "handbook", 10): ("pr_10.json", "pr_10_files.json"),
+    # PR 11: PR 7's files with no existing comments — e2e specs that POST comments use it, so they never change
+    # the fixture threads other specs count on PR 7 (the fake keeps posted comments for the life of the process).
+    ("octo", "handbook", 11): ("pr_11.json", "pr_7_files.json"),
+    # PR 12: PR 7's files with threads by the token's user and others, for reply / edit / delete (WO-007).
+    ("octo", "handbook", 12): ("pr_12.json", "pr_7_files.json"),
 }
 
 # Maps (owner, repo, number) → file-content fixture (path → text) or None
@@ -36,6 +45,29 @@ _FILE_CONTENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
     ("octo", "handbook", 7): "pr_7_file_content.json",
     ("octo", "handbook", 8): None,
     ("octo", "handbook", 9): "pr_9_file_content.json",
+    ("octo", "handbook", 10): "pr_10_file_content.json",
+    ("octo", "handbook", 11): "pr_7_file_content.json",
+    ("octo", "handbook", 12): "pr_7_file_content.json",
+}
+
+# Maps (owner, repo, number) → flat comments fixture or None (None = no existing comments)
+_COMMENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
+    ("octo", "handbook", 7): "pr_7_comments.json",
+    ("octo", "handbook", 8): None,
+    ("octo", "handbook", 9): None,
+    ("octo", "handbook", 10): "pr_10_comments.json",
+    ("octo", "handbook", 11): None,
+    ("octo", "handbook", 12): "pr_12_comments.json",
+}
+
+# Maps (owner, repo, number) → thread status fixture or None (None = no status data)
+_THREAD_STATUS_FIXTURES: dict[tuple[str, str, int], str | None] = {
+    ("octo", "handbook", 7): "pr_7_thread_status.json",
+    ("octo", "handbook", 8): None,
+    ("octo", "handbook", 9): None,
+    ("octo", "handbook", 10): "pr_10_thread_status.json",
+    ("octo", "handbook", 11): None,
+    ("octo", "handbook", 12): None,
 }
 
 _ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"
@@ -43,6 +75,8 @@ _ROUTE_FILES = "/repos/{owner}/{repo}/pulls/{number}/files"
 _ROUTE_CONTENTS = "/repos/{owner}/{repo}/contents/{path}"
 _ROUTE_COMMENTS = "/repos/{owner}/{repo}/pulls/{number}/comments"
 _FAKE_USER = "fake-reviewer"
+_ROUTE_REPLY = "/repos/{owner}/{repo}/pulls/{number}/comments/{comment_id}/replies"
+_ROUTE_COMMENT = "/repos/{owner}/{repo}/pulls/comments/{comment_id}"
 
 _FILE_SIZE_LIMIT = 1_048_576  # 1 MB
 
@@ -150,3 +184,153 @@ class FakeProvider(CodeHostProvider):
             comments.append((key, head_sha, comment))
             rec.status = 201
             return comment
+
+    def list_comments(self, ref: PullRequestRef) -> list[CommentThread]:
+        """Return threads built from fixture + in-memory comments created by create_comment."""
+        key = (ref.owner, ref.repo, ref.number)
+        with record_call(self.name, "GET", _ROUTE_COMMENTS) as rec:
+            if key not in _PR_FIXTURES:
+                rec.status = 404
+                raise ProviderError(404, "pr_not_found", "Pull request not found or the token can't see it.")
+            fixture_file = _COMMENT_FIXTURES.get(key)
+            flat: list[dict] = _load_json(fixture_file) if fixture_file else []
+            rec.status = 200
+
+        # Append any comments created via create_comment in this session.
+        in_memory: list[tuple] = self.__dict__.get("_comments", [])
+        for mem_key, _sha, rc in in_memory:
+            if mem_key != key:
+                continue
+            line = rc.line
+            flat.append(
+                {
+                    "id": rc.id,
+                    "in_reply_to_id": None,
+                    "user": {"login": rc.author, "avatar_url": ""},
+                    "body": rc.body,
+                    "created_at": rc.created_at,
+                    "updated_at": rc.created_at,
+                    "html_url": rc.html_url,
+                    "path": rc.path,
+                    "subject_type": rc.subject_type,
+                    "start_line": rc.start_line,
+                    "line": line,
+                    "original_line": line,
+                    "position": line,
+                    "original_position": line,
+                }
+            )
+
+        # WO-007: replies, edits and deletions made in this process.
+        for mem_key, parent_id, r in self.__dict__.get("_replies", []):
+            if mem_key == key:
+                flat.append(
+                    {
+                        "id": r.id,
+                        "in_reply_to_id": parent_id,
+                        "user": {"login": r.author, "avatar_url": ""},
+                        "body": r.body,
+                        "created_at": r.created_at,
+                        "updated_at": r.updated_at,
+                        "html_url": r.html_url,
+                        "path": "",
+                    }
+                )
+        edits: dict = self.__dict__.get("_edits", {})
+        deleted: set = self.__dict__.get("_deleted", set())
+        flat = [dict(c, body=edits.get((key, c["id"]), c["body"])) for c in flat if (key, c["id"]) not in deleted]
+        return _build_threads(flat, _FAKE_USER)
+
+    # ---- WO-007 ----------------------------------------------------------------------------------------------------
+
+    def _all_comments(self, key: tuple) -> dict[int, dict]:
+        fixture_file = _COMMENT_FIXTURES.get(key)
+        flat = {c["id"]: c for c in (_load_json(fixture_file) if fixture_file else [])}
+        for mem_key, _sha, rc in self.__dict__.get("_comments", []):
+            if mem_key == key:
+                flat[rc.id] = {"id": rc.id, "user": {"login": rc.author}, "body": rc.body}
+        for mem_key, _parent, r in self.__dict__.get("_replies", []):
+            if mem_key == key:
+                flat[r.id] = {"id": r.id, "user": {"login": r.author}, "body": r.body}
+        deleted: set = self.__dict__.get("_deleted", set())
+        return {cid: c for cid, c in flat.items() if (key, cid) not in deleted}
+
+    def _existing(self, ref: PullRequestRef, comment_id: int) -> dict:
+        key = (ref.owner, ref.repo, ref.number)
+        if key not in _PR_FIXTURES:
+            raise ProviderError(404, "pr_not_found", "Pull request not found or the token can't see it.")
+        comment = self._all_comments(key).get(comment_id)
+        if comment is None:
+            raise ProviderError(404, "comment_not_found", "That comment no longer exists on GitHub.")
+        return comment
+
+    def is_own_comment(self, ref: PullRequestRef, comment_id: int) -> bool:
+        return (self._existing(ref, comment_id).get("user") or {}).get("login") == _FAKE_USER
+
+    def reply(self, ref: PullRequestRef, comment_id: int, body: str) -> CommentReply:
+        key = (ref.owner, ref.repo, ref.number)
+        with record_call(self.name, "POST", _ROUTE_REPLY) as rec:
+            self._existing(ref, comment_id)
+            replies = self.__dict__.setdefault("_replies", [])
+            rid = 5000 + len(replies) + 1
+            reply = CommentReply(
+                id=rid,
+                author=_FAKE_USER,
+                author_avatar_url="",
+                body=body,
+                created_at="2026-11-23T12:00:00Z",
+                updated_at="2026-11-23T12:00:00Z",
+                html_url=f"https://github.com/{ref.owner}/{ref.repo}/pull/{ref.number}#discussion_r{rid}",
+                is_own=True,
+            )
+            replies.append((key, comment_id, reply))
+            rec.status = 201
+            return reply
+
+    def update_comment(self, ref: PullRequestRef, comment_id: int, body: str) -> CommentReply:
+        key = (ref.owner, ref.repo, ref.number)
+        with record_call(self.name, "PATCH", _ROUTE_COMMENT) as rec:
+            comment = self._existing(ref, comment_id)
+            self.__dict__.setdefault("_edits", {})[(key, comment_id)] = body
+            rec.status = 200
+            return CommentReply(
+                id=comment_id,
+                author=(comment.get("user") or {}).get("login", ""),
+                author_avatar_url="",
+                body=body,
+                created_at=comment.get("created_at", ""),
+                updated_at="2026-11-23T12:00:00Z",
+                html_url=comment.get("html_url", ""),
+                is_own=True,
+            )
+
+    def delete_comment(self, ref: PullRequestRef, comment_id: int) -> None:
+        key = (ref.owner, ref.repo, ref.number)
+        with record_call(self.name, "DELETE", _ROUTE_COMMENT) as rec:
+            self._existing(ref, comment_id)
+            self.__dict__.setdefault("_deleted", set()).add((key, comment_id))
+            rec.status = 204
+
+    def list_thread_status(self, ref: PullRequestRef) -> list[ThreadStatus]:
+        key = (ref.owner, ref.repo, ref.number)
+        with record_call(self.name, "POST", "ReviewThreadStatus") as rec:
+            if key not in _PR_FIXTURES:
+                rec.status = 404
+                raise ProviderError(404, "pr_not_found", "Pull request not found or the token can't see it.")
+            fixture_file = _THREAD_STATUS_FIXTURES.get(key)
+            if fixture_file is None:
+                rec.status = 200
+                return []
+            raw = _load_json(fixture_file)
+            rec.status = 200
+        return [
+            ThreadStatus(
+                root_comment_id=item["root_comment_id"],
+                path=item["path"],
+                resolved=item["resolved"],
+                outdated=item["outdated"],
+                replies=item["replies"],
+                last_activity=item.get("last_activity"),
+            )
+            for item in raw
+        ]

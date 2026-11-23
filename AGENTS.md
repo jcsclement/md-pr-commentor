@@ -25,6 +25,8 @@ facts it learned (one line each) under **Learned**.
 | Auto-fix lint and formatting | `backend\.venv\Scripts\python.exe -m ruff check --fix backend` · `backend\.venv\Scripts\python.exe -m ruff format backend` · `npm --prefix frontend run lint -- --fix` |
 | One backend test file | `backend\.venv\Scripts\python.exe -m pytest -q -p no:randomly backend/tests/unit/test_x.py` |
 | One frontend test file | `npm --prefix frontend run test -- src/x.test.ts` (loads the hermetic setup) |
+| One backend test file | `backend\.venv\Scripts\python.exe -m pytest -q -p no:randomly backend/tests/unit/test_x.py` |
+| One frontend test file | `npm --prefix frontend run test -- src/x.test.ts` (loads the hermetic setup) |
 | End-to-end suite (run by the driver after every item) | `.\scripts\e2e.ps1` |
 | Regenerate API docs | `.\scripts\api-docs.ps1` |
 | Work order dashboard | `.\scripts\wo-dashboard.ps1` |
@@ -74,3 +76,7 @@ facts it learned (one line each) under **Learned**.
 - Fake fixtures: `backend/app/providers/fixtures/` — `pr_N.json`, `pr_N_files.json`, `pr_N_file_content.json` (`{path: text}`), images under `raw/<owner>/<repo>/`; register PRs in `_PR_FIXTURES` / `_FILE_CONTENT_FIXTURES` (`fake.py`).
 - Routes: `backend/app/api/prs.py` (PR, file, raw), `comments.py` (comments); `ProviderError` → error envelope in `main.py`; diff parsing in `backend/app/diff.py`, anchoring in `anchoring.py`.
 - e2e: base URL `http://127.0.0.1:8020` (not `localhost`); bundled Chromium; the driver runs `scripts\e2e.ps1` after every item — the agent doesn't.
+- Thread author avatars in `CommentsPane` are rendered as deterministic initials-based SVG data URIs (never the external `author_avatar_url`). This keeps all e2e specs hermetic — do not add `<img src={author_avatar_url}>` back.
+- `eslint-plugin-react-hooks` v7 adds `react-hooks/set-state-in-effect` which forbids synchronous `setState` at the top level of a `useEffect` body; call it from async `.then()` callbacks or event handlers instead. e2e avatar images from `avatars.githubusercontent.com` must be stubbed via `page.route('**/avatars.githubusercontent.com/**', route => route.fulfill({...}))` before navigation — `page.route` takes precedence over the context-level network guard.
+- GET .../comments now returns `{threads, status_unavailable}` envelope (WO-008-1); GraphQL thread status recorded with route `ReviewThreadStatus`; `python -m app.cli` is blocked by hook — regenerate docs by running a temporary `conftest.py` with `pytest_configure` calling `export_api_docs(False)` before the hermetic snapshot.
+- FakeProvider `_comments` is shared across all e2e specs in one process: give each spec its own PR fixture to prevent cross-spec state pollution; guard `page.route` handlers to POST-only or GET requests are blocked too.

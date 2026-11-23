@@ -1,7 +1,9 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { api, ApiError, type CommentOut, type FileOut, type Health, type PrOut } from "./api";
-import { CommentsPane, type Draft } from "./components/CommentsPane";
+import { api, ApiError, type CommentIn, type CommentOut, type FileOut, type Health, type PrOut, type ThreadOut, newRequestId } from "./api";
+import { useAutoRefresh } from "./hooks/useAutoRefresh";
+import { CommentsPane, type Draft, type PendingComment } from "./components/CommentsPane";
 import { DocumentPane, type FocusRange } from "./components/DocumentPane";
+import { threadRange } from "./components/threadUtils";
 import { previewAnchor } from "./markdown/anchor";
 import type { SourceAnchor } from "./markdown/selection";
 import { parsePrUrl } from "./prUrl";
@@ -31,6 +33,11 @@ export default function App() {
   const [loadedFile, setLoadedFile] = useState<FileOut | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [commentsByFile, setCommentsByFile] = useState<Record<string, CommentOut[]>>({});
+  // WO-006: threads loaded from the API for each file (keyed the same as commentsByFile).
+  const [threadsByFile, setThreadsByFile] = useState<Record<string, ThreadOut[]>>({});
+  // WO-008-2: pending comments (Posting… / Failed) keyed per file; survive file switches, not page reload.
+  const [pendingComments, setPendingComments] = useState<PendingComment[]>([]);
+  const [threadsRefreshing, setThreadsRefreshing] = useState(false);
   const [focus, setFocus] = useState<FocusRange | null>(null);
   const [focusedCommentId, setFocusedCommentId] = useState<number | null>(null);
   const [focusKey, setFocusKey] = useState(0);
@@ -103,10 +110,85 @@ export default function App() {
   const groups = pr ? groupByFolder(pr.markdown_files) : null;
   const prRef = pr ? parsePrUrl(pr.html_url) : null;
   const fileKey = prRef && selectedFile ? `${prRef.owner}/${prRef.repo}#${prRef.number}:${selectedFile}` : "";
+
+  // Load threads from the API whenever the active file changes (WO-006, AC-4).
+  // No synchronous setState here (react-hooks/set-state-in-effect); initial load is silent.
+  useEffect(() => {
+    if (!fileKey || !prRef || !selectedFile) return;
+    let current = true;
+    const key = fileKey;
+    const { owner, repo, number } = prRef;
+    const path = selectedFile;
+    api.getThreads(owner, repo, number, path).then(
+      (data) => {
+        if (!current) return;
+        setThreadsByFile((all) => ({ ...all, [key]: data.threads }));
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+    // prRef and selectedFile are encoded in fileKey; reload only when the file changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fileKey]);
+
+  function refreshThreadsAsync(): Promise<void> {
+    if (!fileKey || !prRef || !selectedFile) return Promise.resolve();
+    const key = fileKey;
+    const { owner, repo, number } = prRef;
+    const path = selectedFile;
+    setThreadsRefreshing(true);
+    return api.getThreads(owner, repo, number, path).then(
+      (data) => {
+        setThreadsByFile((all) => ({ ...all, [key]: data.threads }));
+        setThreadsRefreshing(false);
+      },
+      (err) => {
+        setThreadsRefreshing(false);
+        throw err;
+      },
+    );
+  }
+
+  function refreshThreads() {
+    refreshThreadsAsync().catch(() => {});
+  }
+
+  const {
+    paused: autoRefreshPaused,
+    pauseReason: autoRefreshPauseReason,
+    resume: resumeAutoRefresh,
+  } = useAutoRefresh(refreshThreadsAsync, fileKey);
   const fileComments = useMemo(() => (fileKey ? (commentsByFile[fileKey] ?? []) : []), [commentsByFile, fileKey]);
+  const fileThreads = useMemo(() => (fileKey ? (threadsByFile[fileKey] ?? []) : []), [threadsByFile, fileKey]);
+  const filePendingComments = useMemo(
+    () => pendingComments.filter((p) => p.fileKey === fileKey),
+    [pendingComments, fileKey],
+  );
+
+  // Commented ranges: active thread ranges first, then session-only comments (not yet in thread list).
+  const threadRanges = useMemo(
+    () =>
+      fileThreads
+        .map((t) => {
+          const r = threadRange(t);
+          return r ? { id: t.id, start: r.start, end: r.end } : null;
+        })
+        .filter((r): r is { id: number; start: number; end: number } => r !== null),
+    [fileThreads],
+  );
+  const threadIds = useMemo(() => new Set(fileThreads.map((t) => t.id)), [fileThreads]);
+  const sessionRanges = useMemo(
+    () =>
+      fileComments
+        .filter((c) => !threadIds.has(c.id))
+        .map((c) => ({ id: c.id, start: c.requested_start, end: c.requested_end })),
+    [fileComments, threadIds],
+  );
   const commentedRanges = useMemo(
-    () => fileComments.map((c) => ({ id: c.id, start: c.requested_start, end: c.requested_end })),
-    [fileComments],
+    () => [...threadRanges, ...sessionRanges],
+    [threadRanges, sessionRanges],
   );
 
   const onCompose = useCallback(
@@ -115,9 +197,11 @@ export default function App() {
     [loadedFile],
   );
 
-  async function postComment(body: string) {
+  function postComment(body: string) {
     if (!prRef || !selectedFile || !draft || !loadedFile) return;
-    const created = await api.createComment(prRef.owner, prRef.repo, prRef.number, {
+    const localId = newRequestId();
+    const capturedFileKey = fileKey;
+    const commentIn: CommentIn = {
       path: selectedFile,
       start_line: draft.anchor.start,
       end_line: draft.anchor.end,
@@ -125,18 +209,83 @@ export default function App() {
       kind: draft.anchor.kind,
       body,
       head_sha: loadedFile.sha,
-    });
-    setCommentsByFile((all) => ({ ...all, [fileKey]: [...(all[fileKey] ?? []), created] }));
+    };
+    setPendingComments((prev) => [
+      ...prev,
+      { localId, fileKey: capturedFileKey, owner: prRef.owner, repo: prRef.repo, number: prRef.number, commentIn, state: "posting" },
+    ]);
     setDraft(null);
     window.getSelection()?.removeAllRanges();
-    setFocusedCommentId(created.id);
-    setFocusKey((k) => k + 1);
-    setFocus({ start: created.requested_start, end: created.requested_end, key: Date.now() });
+    api.createComment(prRef.owner, prRef.repo, prRef.number, commentIn).then(
+      (created) => {
+        setPendingComments((prev) => prev.filter((p) => p.localId !== localId));
+        setCommentsByFile((all) => ({ ...all, [capturedFileKey]: [...(all[capturedFileKey] ?? []), created] }));
+        setFocusedCommentId(created.id);
+        setFocusKey((k) => k + 1);
+        setFocus({ start: created.requested_start, end: created.requested_end, key: Date.now() });
+      },
+      (err: unknown) => {
+        const errorMsg = err instanceof ApiError ? err.message : "Couldn't post the comment.";
+        setPendingComments((prev) =>
+          prev.map((p) => p.localId === localId ? { ...p, state: "failed" as const, error: errorMsg } : p),
+        );
+      },
+    );
+  }
+
+  function retryComment(localId: string) {
+    const pending = pendingComments.find((p) => p.localId === localId);
+    if (!pending) return;
+    setPendingComments((prev) =>
+      prev.map((p) => p.localId === localId ? { ...p, state: "posting" as const, error: undefined } : p),
+    );
+    api.createComment(pending.owner, pending.repo, pending.number, pending.commentIn).then(
+      (created) => {
+        setPendingComments((prev) => prev.filter((p) => p.localId !== localId));
+        setCommentsByFile((all) => ({
+          ...all,
+          [pending.fileKey]: [...(all[pending.fileKey] ?? []), created],
+        }));
+        if (pending.fileKey === fileKey) {
+          setFocusedCommentId(created.id);
+          setFocusKey((k) => k + 1);
+          setFocus({ start: created.requested_start, end: created.requested_end, key: Date.now() });
+        }
+      },
+      (err: unknown) => {
+        const errorMsg = err instanceof ApiError ? err.message : "Couldn't post the comment.";
+        setPendingComments((prev) =>
+          prev.map((p) => p.localId === localId ? { ...p, state: "failed" as const, error: errorMsg } : p),
+        );
+      },
+    );
+  }
+
+  function discardComment(localId: string) {
+    setPendingComments((prev) => prev.filter((p) => p.localId !== localId));
   }
   const openablePaths = useMemo(
     () => (pr ? pr.markdown_files.filter((f) => f.status !== "removed").map((f) => f.path) : []),
     [pr],
   );
+
+  // WO-007: reply / edit / delete go straight to GitHub, then the file's threads reload (no page reload).
+  const threadActions = prRef
+    ? {
+        reply: async (threadId: number, body: string) => {
+          await api.replyToThread(prRef.owner, prRef.repo, prRef.number, threadId, body);
+          await refreshThreadsAsync();
+        },
+        edit: async (commentId: number, body: string) => {
+          await api.editComment(prRef.owner, prRef.repo, prRef.number, commentId, body);
+          await refreshThreadsAsync();
+        },
+        remove: async (commentId: number) => {
+          await api.deleteComment(prRef.owner, prRef.repo, prRef.number, commentId);
+          await refreshThreadsAsync();
+        },
+      }
+    : undefined;
 
   return (
     <div className="app">
@@ -285,14 +434,24 @@ export default function App() {
         <CommentsPane
           draft={draft}
           comments={fileComments}
+          threads={fileThreads}
+          pendingComments={filePendingComments}
           focusedId={focusedCommentId}
           focusKey={focusKey}
+          refreshing={threadsRefreshing}
+          autoRefreshPaused={autoRefreshPaused}
+          autoRefreshPauseReason={autoRefreshPauseReason}
           onSubmit={postComment}
           onCancel={() => setDraft(null)}
-          onSelect={(c) => {
-            setFocusedCommentId(c.id);
-            setFocus({ start: c.requested_start, end: c.requested_end, key: Date.now() });
+          onSelect={(id, range) => {
+            setFocusedCommentId(id);
+            if (range) setFocus({ start: range.start, end: range.end, key: Date.now() });
           }}
+          onRefresh={refreshThreads}
+          onResumeAutoRefresh={resumeAutoRefresh}
+          onRetry={retryComment}
+          onDiscard={discardComment}
+          threadActions={threadActions}
         />
       </main>
     </div>
