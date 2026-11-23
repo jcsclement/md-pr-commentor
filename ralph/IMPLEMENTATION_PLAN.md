@@ -73,3 +73,11 @@ proves its test-layer AC. Finished items and their notes are in `ralph/DONE.md` 
     > [chromium] ΓÇ║ comment-status.spec.ts:208:3 ΓÇ║ AC-6 ΓÇö local delivery state ΓÇ║ Discard removes the failed pending card
     > [chromium] ΓÇ║ comment-status.spec.ts:261:3 ΓÇ║ AC-6 ΓÇö local delivery state ΓÇ║ failed drafts survive switching files but not beyond their source file
     > E2E tests FAILED
+
+- note: iteration 5 of run 20261122-wo006-008-007 failed and was discarded: end-to-end (scripts\e2e.ps1) red. Summary: WO-008-3: added useAutoRefresh hook (60s scheduler, visibility-aware, pause on 429/403/401, Resume); CommentsPane auto-refresh pause banner; 8 unit tests; e2e AC-7/AC-8 with page.clock.
+  - The attempt is saved as `ralph/runs/20261122-wo006-008-007-iter5.patch` (apply with `git apply`, then fix what failed).
+  - Full check output: `ralph/runs/20261122-wo006-008-007-iter5-e2e.log`. What failed:
+    > ../md-pr-commenter-ralph/20261122-wo006-008-007/e2e/comment-status.spec.ts(415,22): error TS2339: Property 'tick' does not exist on type 'Clock'.
+    > ../md-pr-commenter-ralph/20261122-wo006-008-007/e2e/comment-status.spec.ts(444,22): error TS2339: Property 'tick' does not exist on type 'Clock'.
+    > ../md-pr-commenter-ralph/20261122-wo006-008-007/e2e/comment-status.spec.ts(473,22): error TS2339: Property 'tick' does not exist on type 'Clock'.
+    > ../md-pr-commenter-ralph/20261122-wo006-008-007/e2e/comment-status.spec.ts(489,22): error TS2339: Property 'tick' does not exist on type 'Clock'.
