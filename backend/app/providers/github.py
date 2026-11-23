@@ -9,13 +9,22 @@ import httpx
 
 from app.observability import record_call
 
-from .base import ChangedFile, CodeHostProvider, ProviderError, PullRequest, PullRequestRef
+from .base import (
+    ChangedFile,
+    CodeHostProvider,
+    CommentAnchor,
+    ProviderError,
+    PullRequest,
+    PullRequestRef,
+    ReviewComment,
+)
 
 _PR_URL = re.compile(r"^https?://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)(?:[/?#].*)?$")
 
 _ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"
 _ROUTE_FILES = "/repos/{owner}/{repo}/pulls/{number}/files"
 _ROUTE_CONTENTS = "/repos/{owner}/{repo}/contents/{path}"
+_ROUTE_COMMENTS = "/repos/{owner}/{repo}/pulls/{number}/comments"
 
 _FILE_SIZE_LIMIT = 1_048_576  # 1 MB
 
@@ -130,6 +139,41 @@ class GitHubProvider(CodeHostProvider):
         self._raise_for_status(resp)
         return resp.content
 
+    def create_comment(
+        self, ref: PullRequestRef, path: str, head_sha: str, anchor: CommentAnchor, body: str
+    ) -> ReviewComment:
+        payload: dict[str, object] = {"body": body, "commit_id": head_sha, "path": path}
+        if anchor.kind == "file":
+            payload["subject_type"] = "file"
+        else:
+            payload["line"] = anchor.line
+            payload["side"] = "RIGHT"
+            if anchor.start_line is not None and anchor.start_line != anchor.line:
+                payload["start_line"] = anchor.start_line
+                payload["start_side"] = "RIGHT"
+        path_params = {"owner": ref.owner, "repo": ref.repo, "number": ref.number}
+        try:
+            resp = self._request("POST", _ROUTE_COMMENTS, path_params, json=payload)
+        except httpx.RequestError as exc:
+            raise ProviderError(502, "github_unreachable", f"Could not reach GitHub: {type(exc).__name__}.") from exc
+        if resp.status_code == 422:
+            message = resp.json().get("message", "Validation failed") if resp.content else "Validation failed"
+            details = (
+                "; ".join(
+                    str(e.get("message") or e.get("code"))
+                    for e in (resp.json().get("errors") or [])
+                    if isinstance(e, dict)
+                )
+                if resp.content
+                else ""
+            )
+            raise ProviderError(
+                422, "github_rejected", f"GitHub rejected the comment: {message}" + (f" ({details})" if details else "")
+            )
+        if resp.status_code != 201:
+            self._raise_for_status(resp)
+        return _review_comment(resp.json())
+
     def _raise_for_status(self, resp: httpx.Response) -> None:
         if resp.status_code == 200:
             return
@@ -142,6 +186,12 @@ class GitHubProvider(CodeHostProvider):
             if remaining == "0":
                 reset = resp.headers.get("x-ratelimit-reset", "unknown")
                 raise ProviderError(429, "rate_limited", f"GitHub rate limit exceeded; resets at {reset}.")
+            needed = resp.headers.get("x-accepted-github-permissions", "")
+            if needed:
+                names = ", ".join(_PERMISSION_NAMES.get(p.split("=")[0].strip(), p) for p in needed.split(";"))
+                raise ProviderError(
+                    502, "github_permission_missing", f"Your GitHub token is missing a permission this needs: {names}."
+                )
             raise ProviderError(502, "github_auth_failed", "GitHub returned 403 — the token may lack permissions.")
         if resp.status_code == 404:
             raise ProviderError(404, "pr_not_found", "Pull request not found or the token can't see it.")
@@ -173,3 +223,24 @@ class GitHubProvider(CodeHostProvider):
             remaining = resp.headers.get("x-ratelimit-remaining")
             rec.rate_limit_remaining = int(remaining) if remaining and remaining.isdigit() else None
         return resp
+
+
+_PERMISSION_NAMES = {
+    "contents": "Contents (Read-only)",
+    "pull_requests": "Pull requests (Read and write to comment)",
+    "metadata": "Metadata (Read-only)",
+}
+
+
+def _review_comment(data: dict) -> ReviewComment:
+    return ReviewComment(
+        id=data["id"],
+        author=(data.get("user") or {}).get("login", ""),
+        body=data.get("body", ""),
+        created_at=data.get("created_at", ""),
+        html_url=data.get("html_url", ""),
+        path=data.get("path", ""),
+        start_line=data.get("start_line"),
+        line=data.get("line"),
+        subject_type=data.get("subject_type") or ("line" if data.get("line") else "file"),
+    )

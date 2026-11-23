@@ -32,3 +32,4 @@ export const test = base.extend<{ blockedRequests: string[] }>({
 });
 
 export { expect };
+export type { Locator, Page } from "@playwright/test";

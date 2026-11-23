@@ -90,3 +90,38 @@ body { margin: 0; }
 .hljs-title, .hljs-title.function_ { color: #8250df; }
 .hljs-comment { color: #6e7781; }
 .hljs-number, .hljs-literal { color: #0550ae; }
+
+/* WO-005: commenting on a selection */
+.pane-doc { position: relative; }
+.comment-fab { position: absolute; z-index: 5; padding: 4px 12px; border: 1px solid #1f883d; border-radius: 6px;
+  background: #1f883d; color: #fff; font: inherit; font-size: 13px; cursor: pointer; box-shadow: 0 1px 3px #1f232833; }
+.comment-fab:hover { background: #1a7f37; }
+.markdown-body .md-commented { background: #fff8c5; border-radius: 3px; cursor: pointer; }
+.markdown-body .md-flash { outline: 2px solid #bf8700; outline-offset: 2px; transition: outline-color 0.3s; }
+.markdown-body img { cursor: pointer; }
+
+.composer { border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-bottom: 12px; background: #f6f8fa; }
+.composer-title { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+.composer-quote { margin: 0 0 6px; padding: 0 8px; border-left: 3px solid var(--border); color: var(--muted);
+  font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.composer-anchor { font-size: 12px; color: #1a7f37; margin-bottom: 6px; }
+.composer-anchor.is-file { color: #9a6700; }
+.composer textarea { width: 100%; resize: vertical; font: inherit; font-size: 13px; padding: 6px 8px;
+  border: 1px solid var(--border); border-radius: 6px; }
+.composer-error { margin: 6px 0 0; border-radius: 6px; font-size: 13px; }
+.composer-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.btn-primary, .btn-secondary { padding: 4px 12px; border-radius: 6px; font: inherit; font-size: 13px; cursor: pointer;
+  border: 1px solid var(--border); }
+.btn-primary { background: #1f883d; color: #fff; border-color: #1f883d; }
+.btn-primary:disabled { opacity: 0.5; cursor: default; }
+.btn-secondary { background: #fff; }
+
+.comment-list { list-style: none; margin: 0; padding: 0; }
+.comment-card { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px;
+  cursor: pointer; background: #fff; }
+.comment-card.is-focused { border-color: #bf8700; box-shadow: 0 0 0 2px #fff8c5; }
+.comment-meta { display: flex; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.comment-author { font-weight: 600; color: #1f2328; }
+.comment-body.markdown-body { padding: 0; font-size: 13px; }
+.comment-body.markdown-body blockquote { font-size: 12px; }
+.comment-link { font-size: 12px; color: #0969da; }

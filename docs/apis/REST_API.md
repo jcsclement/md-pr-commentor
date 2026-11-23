@@ -12,6 +12,7 @@ Errors use one envelope: `{"error": {"code": "...", "message": "..."}}`.
 | `GET` | `/api/health` | Liveness, provider in use and whether a token is set |
 | `GET` | `/api/observability/calls` | Recent recorded calls, newest first |
 | `GET` | `/api/prs` | Load a PR and list its changed Markdown files |
+| `POST` | `/api/prs/{owner}/{repo}/{number}/comments` | Post a review comment on selected source lines (line comment inside the diff, file-level outside) |
 | `GET` | `/api/prs/{owner}/{repo}/{number}/file` | Fetch a Markdown file at the PR's head commit |
 | `GET` | `/api/prs/{owner}/{repo}/{number}/raw` | An image from the repository at the PR's head commit (relative images in Markdown; private repos too) |
 
@@ -43,6 +44,22 @@ Load a PR and list its changed Markdown files
 | `url` | query | string | True |
 
 - **200** Successful Response: `PROut`
+
+- **422** Validation Error: `HTTPValidationError`
+
+### `POST /api/prs/{owner}/{repo}/{number}/comments`
+
+Post a review comment on selected source lines (line comment inside the diff, file-level outside)
+
+| Parameter | In | Type | Required |
+|---|---|---|---|
+| `owner` | path | string | True |
+| `repo` | path | string | True |
+| `number` | path | integer | True |
+
+Request body: `CommentIn`
+
+- **201** Successful Response: `CommentOut`
 
 - **422** Validation Error: `HTTPValidationError`
 
@@ -108,6 +125,38 @@ An image from the repository at the PR's head commit (relative images in Markdow
 | `status` | string | True |
 | `additions` | integer | True |
 | `deletions` | integer | True |
+
+### CommentIn
+
+| Field | Type | Required |
+|---|---|---|
+| `path` | string | True |
+| `start_line` | integer | True |
+| `end_line` | integer | True |
+| `quote` | string | False |
+| `kind` | string | False |
+| `body` | string | True |
+| `head_sha` | string | True |
+
+### CommentOut
+
+| Field | Type | Required |
+|---|---|---|
+| `id` | integer | True |
+| `author` | string | True |
+| `body` | string | True |
+| `created_at` | string | True |
+| `html_url` | string | True |
+| `path` | string | True |
+| `start_line` | integer | null | True |
+| `line` | integer | null | True |
+| `subject_type` | string | True |
+| `requested_start` | integer | True |
+| `requested_end` | integer | True |
+| `anchor_label` | string | True |
+| `clamped` | boolean | True |
+| `quote` | string | True |
+| `kind` | string | True |
 
 ### FileOut
 
