@@ -17,14 +17,14 @@ or PR is created (`wo-dashboard.ps1 --record` fills in PRs it finds for a record
 | [WO-003](WO-003-render-md-at-head.md) | Render the selected Markdown file at PR head (middle pane), with source-line mapping and changed-line markers | 5 | M | in-review (merged) | none |
 | [WO-004](WO-004-relative-images-and-links.md) | Relative images and links in the rendered file work, including private repositories | 5, 6 | S | in-review (merged) | none |
 | [WO-005](WO-005-comment-on-selection.md) | Select text or an image in the rendered file and post a comment to the PR on GitHub | 6, 7, 8 | M | in-review (merged) | none |
-| [WO-006](WO-006-load-existing-comments.md) | Load the PR's existing review comments on the selected Markdown file into the right pane | 7, 8 | M | approved | none |
-| [WO-007](WO-007-reply-edit-delete.md) | Reply to review threads, and edit or delete your own comments | 7, 8 | S | approved | none |
-| [WO-008](WO-008-comment-status.md) | Show each comment thread's status in the right pane, kept current automatically | 7, 9 | M | approved | none |
+| [WO-006](WO-006-load-existing-comments.md) | Load the PR's existing review comments on the selected Markdown file into the right pane | 7, 8 | M | in-review (merged) | none |
+| [WO-007](WO-007-reply-edit-delete.md) | Reply to review threads, and edit or delete your own comments | 7, 8 | S | in-review (merged) | none |
+| [WO-008](WO-008-comment-status.md) | Show each comment thread's status in the right pane, kept current automatically | 7, 9 | M | in-review (merged) | none |
+| [WO-009](WO-009-precise-word-comments.md) | Comment on exact words — select, post and see highlighted only the words, not whole lines | 6, 7 | M | approved | none |
 
 Features (product owner, 2026-11-22): 1 web app · 2 PR link input · 3 three-pane layout · 4 left pane lists changed
 `.md` files · 5 middle pane renders the selected file read-only · 6 select text or an image and comment · 7 comments in
 the right pane · 8 comments posted to and visible on the GitHub PR · 9 comment status in the right pane (resolved,
 outdated, posting / failed, replies and last activity; added 2026-11-22).
 
-Build order: WO-002 → WO-003 → WO-004 → WO-005 (all merged) → WO-006 → WO-008 → WO-007. WO-008 builds on WO-006's
-threads and replaces its "no polling" with a 60 s auto-refresh. Manual checks on a real PR: WO-005 AC-8, WO-008 AC-9.
+Build order: WO-002 … WO-008 merged (PRs #1, #3, #4, #5). Next: WO-009 (word-level comments). Manual checks on a real PR: WO-005 AC-8, WO-008 AC-9, WO-009 AC-10.
