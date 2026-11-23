@@ -1,0 +1,10 @@
+[
+  {
+    "path": "src/app.py",
+    "previous_path": null,
+    "status": "added",
+    "additions": 50,
+    "deletions": 0,
+    "patch": "@@ -0,0 +1,50 @@\n+# app.py\n+\n+def main():\n+    pass"
+  }
+]

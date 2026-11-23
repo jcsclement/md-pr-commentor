@@ -91,6 +91,46 @@
         "title": "CallRecordOut",
         "type": "object"
       },
+      "ChangedFileOut": {
+        "properties": {
+          "additions": {
+            "title": "Additions",
+            "type": "integer"
+          },
+          "deletions": {
+            "title": "Deletions",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "previous_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Path"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "previous_path",
+          "status",
+          "additions",
+          "deletions"
+        ],
+        "title": "ChangedFileOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -130,6 +170,62 @@
           "token_configured"
         ],
         "title": "Health",
+        "type": "object"
+      },
+      "PROut": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "base_sha": {
+            "title": "Base Sha",
+            "type": "string"
+          },
+          "head_sha": {
+            "title": "Head Sha",
+            "type": "string"
+          },
+          "html_url": {
+            "title": "Html Url",
+            "type": "string"
+          },
+          "markdown_files": {
+            "items": {
+              "$ref": "#/components/schemas/ChangedFileOut"
+            },
+            "title": "Markdown Files",
+            "type": "array"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "number",
+          "title",
+          "state",
+          "author",
+          "base_sha",
+          "head_sha",
+          "html_url",
+          "markdown_files",
+          "truncated"
+        ],
+        "title": "PROut",
         "type": "object"
       },
       "ValidationError": {
@@ -268,6 +364,48 @@
         "summary": "Recent recorded calls, newest first",
         "tags": [
           "observability"
+        ]
+      }
+    },
+    "/api/prs": {
+      "get": {
+        "operationId": "get_prs_api_prs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "url",
+            "required": true,
+            "schema": {
+              "title": "Url",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PROut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Load a PR and list its changed Markdown files",
+        "tags": [
+          "prs"
         ]
       }
     }

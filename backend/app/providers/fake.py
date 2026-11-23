@@ -6,8 +6,28 @@ recorded through observability exactly like the real provider's, so observabilit
 
 from __future__ import annotations
 
-from .base import CodeHostProvider, PullRequestRef
+import json
+from pathlib import Path
+
+from app.observability import record_call
+
+from .base import ChangedFile, CodeHostProvider, PullRequest, ProviderError, PullRequestRef
 from .github import GitHubProvider
+
+_FIXTURES_DIR = Path(__file__).parent / "fixtures"
+
+# Maps (owner, repo, number) → (pr_fixture_file, files_fixture_file)
+_PR_FIXTURES: dict[tuple[str, str, int], tuple[str, str]] = {
+    ("octo", "handbook", 7): ("pr_7.json", "pr_7_files.json"),
+    ("octo", "handbook", 8): ("pr_8.json", "pr_8_files.json"),
+}
+
+_ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"
+_ROUTE_FILES = "/repos/{owner}/{repo}/pulls/{number}/files"
+
+
+def _load_json(name: str):
+    return json.loads((_FIXTURES_DIR / name).read_text(encoding="utf-8"))
 
 
 class FakeProvider(CodeHostProvider):
@@ -17,3 +37,36 @@ class FakeProvider(CodeHostProvider):
     def parse_url(self, url: str) -> PullRequestRef:
         # The fake serves GitHub-style links, so it accepts exactly what the real provider accepts.
         return GitHubProvider.parse_url(self, url)  # type: ignore[arg-type]
+
+    def get_pull_request(self, ref: PullRequestRef) -> PullRequest:
+        key = (ref.owner, ref.repo, ref.number)
+        pr_file, _ = _PR_FIXTURES.get(key, (None, None))
+        with record_call(self.name, "GET", _ROUTE_PR) as rec:
+            if pr_file is None:
+                rec.status = 404
+                raise ProviderError(404, "pr_not_found", "Pull request not found or the token can't see it.")
+            data = _load_json(pr_file)
+            rec.status = 200
+        return PullRequest(**data)
+
+    def list_changed_files(self, ref: PullRequestRef) -> tuple[list[ChangedFile], bool]:
+        key = (ref.owner, ref.repo, ref.number)
+        _, files_file = _PR_FIXTURES.get(key, (None, None))
+        with record_call(self.name, "GET", _ROUTE_FILES) as rec:
+            if files_file is None:
+                rec.status = 404
+                raise ProviderError(404, "pr_not_found", "Pull request not found or the token can't see it.")
+            raw = _load_json(files_file)
+            rec.status = 200
+        files = [
+            ChangedFile(
+                path=f["path"],
+                previous_path=f.get("previous_path"),
+                status=f["status"],
+                additions=f["additions"],
+                deletions=f["deletions"],
+                patch=f.get("patch"),
+            )
+            for f in raw
+        ]
+        return files, False

@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__
-from app.api import health, observability
+from app.api import health, observability, prs
 from app.observability.middleware import ObservabilityMiddleware
 from app.providers import ProviderError
 
@@ -31,6 +31,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(observability.router)
+    app.include_router(prs.router)
 
     if FRONTEND_DIST.is_dir():  # production-style single port: scripts\build.ps1
         app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")

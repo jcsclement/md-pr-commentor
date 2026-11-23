@@ -7,6 +7,26 @@ export interface Health {
   token_configured: boolean;
 }
 
+export interface ChangedFileOut {
+  path: string;
+  previous_path: string | null;
+  status: string;
+  additions: number;
+  deletions: number;
+}
+
+export interface PrOut {
+  number: number;
+  title: string;
+  state: string;
+  author: string;
+  base_sha: string;
+  head_sha: string;
+  html_url: string;
+  markdown_files: ChangedFileOut[];
+  truncated: boolean;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -36,4 +56,5 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 
 export const api = {
   health: () => request<Health>("/api/health"),
+  getPr: (url: string) => request<PrOut>(`/api/prs?url=${encodeURIComponent(url)}`),
 };

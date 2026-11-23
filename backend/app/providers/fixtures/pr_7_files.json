@@ -1,0 +1,50 @@
+[
+  {
+    "path": "README.md",
+    "previous_path": null,
+    "status": "modified",
+    "additions": 5,
+    "deletions": 2,
+    "patch": "@@ -1,2 +1,5 @@\n # Handbook\n \n-Old intro.\n+New intro.\n+\n+More content."
+  },
+  {
+    "path": "docs/guide.md",
+    "previous_path": null,
+    "status": "added",
+    "additions": 20,
+    "deletions": 0,
+    "patch": "@@ -0,0 +1,20 @@\n+# Guide\n+\n+Content here."
+  },
+  {
+    "path": "docs/setup.markdown",
+    "previous_path": "docs/install.md",
+    "status": "renamed",
+    "additions": 1,
+    "deletions": 1,
+    "patch": "@@ -1 +1 @@\n-old line\n+new line"
+  },
+  {
+    "path": "docs/old.md",
+    "previous_path": null,
+    "status": "removed",
+    "additions": 0,
+    "deletions": 10,
+    "patch": null
+  },
+  {
+    "path": "src/app.py",
+    "previous_path": null,
+    "status": "modified",
+    "additions": 3,
+    "deletions": 1,
+    "patch": "@@ -1 +1,3 @@\n-old\n+new\n+line2\n+line3"
+  },
+  {
+    "path": "docs/images/flow.png",
+    "previous_path": null,
+    "status": "modified",
+    "additions": 0,
+    "deletions": 0,
+    "patch": null
+  }
+]
