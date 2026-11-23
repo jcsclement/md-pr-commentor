@@ -101,7 +101,7 @@ test.describe("AC-7 — posting", () => {
     await expect(card).toContainText("Add a legend to this chart.");
   });
 
-  test("a failure keeps the text and shows GitHub's reason", async ({ page }) => {
+  test("a failure shows a Failed card in the list with the error reason", async ({ page }) => {
     await page.route("**/api/prs/octo/handbook/7/comments", (route) =>
       route.fulfill({
         status: 422,
@@ -111,11 +111,14 @@ test.describe("AC-7 — posting", () => {
     await page.goto(open(PR7, "README.md"));
     await dragSelect(page, page.getByTestId("rendered-doc").locator("p", { hasText: "More content." }));
     await page.getByTestId("comment-fab").click();
-    const box = page.getByRole("textbox", { name: "Comment" });
-    await box.fill("This text must survive.");
+    await page.getByRole("textbox", { name: "Comment" }).fill("This text must survive.");
     await page.getByTestId("post-comment").click();
-    await expect(page.getByTestId("composer-error")).toHaveText("GitHub rejected the comment: Validation Failed");
-    await expect(box).toHaveValue("This text must survive.");
+    // Composer closes immediately; the failed card carries the text and reason
+    await expect(page.getByTestId("composer")).toHaveCount(0);
+    const pendingCard = page.getByTestId("pending-card");
+    await expect(pendingCard).toContainText("Failed");
+    await expect(pendingCard).toContainText("GitHub rejected the comment: Validation Failed");
+    await expect(pendingCard).toContainText("This text must survive.");
     await expect(page.getByTestId("comment-card")).toHaveCount(0);
   });
 });

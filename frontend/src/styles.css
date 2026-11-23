@@ -149,3 +149,36 @@ body { margin: 0; }
 .outdated-summary { font-size: 12px; color: var(--muted); cursor: pointer; padding: 4px 0;
   user-select: none; }
 .outdated-section .comment-list { margin-top: 4px; }
+
+/* WO-008-2: status badges */
+.thread-badge { font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 3px; flex-shrink: 0; }
+.badge-open { background: #ddf4ff; color: #0969da; }
+.badge-resolved { background: #dafbe1; color: #1a7f37; }
+.badge-outdated { background: #fff8c5; color: #9a6700; }
+.badge-replies { background: #f6f8fa; color: #57606a; border: 1px solid var(--border); }
+.badge-posting { background: #f6f8fa; color: #57606a; }
+.badge-failed { background: #ffebe9; color: #82071e; }
+
+/* WO-008-2: resolved thread */
+.thread-card.is-resolved { opacity: 0.6; }
+.thread-card.is-resolved:hover { opacity: 0.85; }
+.thread-body-collapsed { display: flex; align-items: baseline; gap: 6px; margin: 4px 0; font-size: 13px; color: var(--muted); }
+.thread-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.btn-expand, .btn-collapse { font-size: 11px; padding: 1px 7px; border: 1px solid var(--border);
+  border-radius: 4px; background: #fff; cursor: pointer; color: #0969da; flex-shrink: 0; }
+.btn-expand:hover, .btn-collapse:hover { background: #f6f8fa; }
+
+/* WO-008-2: summary filter bar */
+.thread-summary { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted);
+  margin-bottom: 8px; flex-wrap: wrap; }
+.thread-summary-btn { background: none; border: none; padding: 2px 5px; border-radius: 4px;
+  cursor: pointer; font: inherit; font-size: 12px; color: var(--muted); }
+.thread-summary-btn:hover { background: #f6f8fa; color: #1f2328; }
+.thread-summary-btn.is-active { background: #ddf4ff; color: #0969da; font-weight: 600; }
+.thread-summary-sep { color: var(--muted); user-select: none; }
+
+/* WO-008-2: pending comment card */
+.pending-card { cursor: default; }
+.pending-card.is-posting { opacity: 0.7; }
+.pending-error { margin: 6px 0 0; border-radius: 6px; font-size: 13px; padding: 4px 8px; }
+.pending-actions { display: flex; gap: 8px; margin-top: 6px; }

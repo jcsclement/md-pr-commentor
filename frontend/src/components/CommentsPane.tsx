@@ -1,28 +1,44 @@
-// Right pane (WO-005): composer for new comments on the current selection; (WO-006) existing thread list.
-// Posting is immediate (no pending review); a failure keeps the text and shows the error.
+// Right pane (WO-005): composer for new comments on the current selection; (WO-006) existing thread list;
+// (WO-008-2) status badges, resolved collapse, summary filters, local delivery state.
 import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, type CommentOut, type ThreadOut } from "../api";
+import { type CommentIn, type CommentOut, type ThreadOut } from "../api";
 import { type AnchorPreview, quotePreview } from "../markdown/anchor";
 import { renderMarkdown } from "../markdown/render";
 import type { SourceAnchor } from "../markdown/selection";
 import { groupThreads, threadRange } from "./threadUtils";
+import { applyFilter, formatRelativeTime, statusBadges, summaryCounts } from "./threadStatus";
 
 export interface Draft {
   anchor: SourceAnchor;
   preview: AnchorPreview;
 }
 
+/** A comment submitted in this session that has not yet been confirmed by the server. */
+export interface PendingComment {
+  localId: string;
+  fileKey: string;
+  owner: string;
+  repo: string;
+  number: number;
+  commentIn: CommentIn;
+  state: "posting" | "failed";
+  error?: string;
+}
+
 export interface CommentsPaneProps {
   draft: Draft | null;
   comments: readonly CommentOut[];
   threads: readonly ThreadOut[];
+  pendingComments: readonly PendingComment[];
   focusedId: number | null;
   focusKey: number;
   refreshing: boolean;
-  onSubmit: (body: string) => Promise<void>;
+  onSubmit: (body: string) => void;
   onCancel: () => void;
   onSelect: (id: number, range: { start: number; end: number } | null) => void;
   onRefresh: () => void;
+  onRetry: (localId: string) => void;
+  onDiscard: (localId: string) => void;
 }
 
 /** Deterministic initials-based avatar — no external requests. */
@@ -33,40 +49,21 @@ function avatarDataUrl(login: string): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-function formatRelativeTime(iso: string): string {
-  const ms = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(ms / 60_000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
-}
-
 function Composer({
   draft,
   onSubmit,
   onCancel,
 }: Pick<CommentsPaneProps, "onSubmit" | "onCancel"> & { draft: Draft }) {
   const [body, setBody] = useState("");
-  const [posting, setPosting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  async function post(e?: FormEvent) {
+  function post(e?: FormEvent) {
     e?.preventDefault();
-    if (!body.trim() || posting) return;
-    setPosting(true);
-    setError(null);
-    try {
-      await onSubmit(body);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't post the comment.");
-      setPosting(false);
-    }
+    if (!body.trim()) return;
+    onSubmit(body);
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") void post();
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") post();
     if (e.key === "Escape") onCancel();
   }
 
@@ -90,27 +87,75 @@ function Composer({
         placeholder="Write a comment (Ctrl+Enter to post)"
         onChange={(e) => setBody(e.target.value)}
         onKeyDown={onKeyDown}
-        disabled={posting}
       />
-      {error && (
-        <div className="error composer-error" role="alert" data-testid="composer-error">
-          {error}
-        </div>
-      )}
       <div className="composer-actions">
-        <button type="button" className="btn-secondary" onClick={onCancel} disabled={posting}>
+        <button type="button" className="btn-secondary" onClick={onCancel}>
           Cancel
         </button>
         <button
           type="submit"
           className="btn-primary"
-          disabled={posting || !body.trim()}
+          disabled={!body.trim()}
           data-testid="post-comment"
         >
-          {posting ? "Posting…" : "Comment"}
+          Comment
         </button>
       </div>
     </form>
+  );
+}
+
+function PendingCommentCard({
+  pending,
+  onRetry,
+  onDiscard,
+}: {
+  pending: PendingComment;
+  onRetry: () => void;
+  onDiscard: () => void;
+}) {
+  const html = useMemo(() => renderMarkdown(pending.commentIn.body), [pending.commentIn.body]);
+  return (
+    <li
+      className={`comment-card pending-card ${pending.state === "failed" ? "is-failed" : "is-posting"}`}
+      data-testid="pending-card"
+    >
+      <div className="comment-meta">
+        <span
+          className={`thread-badge ${pending.state === "failed" ? "badge-failed" : "badge-posting"}`}
+        >
+          {pending.state === "failed" ? "Failed" : "Posting…"}
+        </span>
+      </div>
+      <div className="comment-body markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
+      {pending.state === "failed" && (
+        <>
+          {pending.error && (
+            <div className="error pending-error" role="alert" data-testid="pending-error">
+              {pending.error}
+            </div>
+          )}
+          <div className="pending-actions">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={onRetry}
+              data-testid="retry-comment"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={onDiscard}
+              data-testid="discard-comment"
+            >
+              Discard
+            </button>
+          </div>
+        </>
+      )}
+    </li>
   );
 }
 
@@ -154,11 +199,14 @@ function ThreadCard({
   focused: boolean;
   onSelect: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const isResolved = thread.status?.resolved === true;
   const html = useMemo(() => renderMarkdown(thread.body), [thread.body]);
-  const relTime = useMemo(() => formatRelativeTime(thread.created_at), [thread.created_at]);
+  const badges = useMemo(() => statusBadges(thread.status, thread.outdated), [thread.status, thread.outdated]);
+
   return (
     <li
-      className={`comment-card thread-card${focused ? " is-focused" : ""}`}
+      className={`comment-card thread-card${focused ? " is-focused" : ""}${isResolved ? " is-resolved" : ""}`}
       data-testid="thread-card"
       data-comment-id={thread.id}
       onClick={onSelect}
@@ -173,7 +221,7 @@ function ThreadCard({
         />
         <span className="comment-author">{thread.author}</span>
         <span className="comment-time" title={thread.created_at}>
-          {relTime}
+          {formatRelativeTime(thread.created_at)}
         </span>
         {thread.subject_type === "file" && <span className="thread-label">file-level</span>}
         {thread.outdated && thread.original_line !== null && (
@@ -181,14 +229,64 @@ function ThreadCard({
             outdated · was line {thread.original_line}
           </span>
         )}
+        {badges.map((b) => (
+          <span key={b.kind} className={`thread-badge badge-${b.kind}`} data-testid={`badge-${b.kind}`}>
+            {b.label}
+          </span>
+        ))}
+        {thread.status?.replies !== undefined && thread.status.replies > 0 && (
+          <span className="thread-badge badge-replies" data-testid="badge-replies">
+            {thread.status.replies} {thread.status.replies === 1 ? "reply" : "replies"}
+          </span>
+        )}
+        {thread.status?.last_activity && (
+          <span
+            className="comment-time"
+            title={new Date(thread.status.last_activity).toLocaleString()}
+          >
+            {formatRelativeTime(thread.status.last_activity)}
+          </span>
+        )}
       </div>
-      <div className="comment-body markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
-      {thread.replies.length > 0 && (
-        <ul className="thread-replies">
-          {thread.replies.map((r) => (
-            <ReplyCard key={r.id} reply={r} />
-          ))}
-        </ul>
+      {isResolved && !expanded ? (
+        <div className="thread-body-collapsed" data-testid="thread-body-collapsed">
+          <span className="thread-preview">{thread.body.split("\n")[0].slice(0, 120)}</span>
+          <button
+            type="button"
+            className="btn-expand"
+            onClick={(e) => {
+              e.stopPropagation();
+              setExpanded(true);
+            }}
+            data-testid="expand-thread"
+          >
+            Expand
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="comment-body markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
+          {thread.replies.length > 0 && (
+            <ul className="thread-replies">
+              {thread.replies.map((r) => (
+                <ReplyCard key={r.id} reply={r} />
+              ))}
+            </ul>
+          )}
+          {isResolved && (
+            <button
+              type="button"
+              className="btn-collapse"
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpanded(false);
+              }}
+              data-testid="collapse-thread"
+            >
+              Collapse
+            </button>
+          )}
+        </>
       )}
       <a
         className="comment-link"
@@ -242,6 +340,7 @@ export function CommentsPane({
   draft,
   comments,
   threads,
+  pendingComments,
   focusedId,
   focusKey,
   refreshing,
@@ -249,9 +348,16 @@ export function CommentsPane({
   onCancel,
   onSelect,
   onRefresh,
+  onRetry,
+  onDiscard,
 }: CommentsPaneProps) {
   const listRef = useRef<HTMLUListElement>(null);
   const outdatedRef = useRef<HTMLDetailsElement>(null);
+  const [filter, setFilter] = useState<"open" | "resolved" | "outdated" | null>(null);
+
+  function handleFilter(f: "open" | "resolved" | "outdated") {
+    setFilter((prev) => (prev === f ? null : f));
+  }
 
   // Scroll the focused card into view — checking both the main list and the outdated section.
   useEffect(() => {
@@ -268,7 +374,9 @@ export function CommentsPane({
     }
   }, [focusedId, focusKey]);
 
-  const { fileLevel, active, outdated } = useMemo(() => groupThreads(threads), [threads]);
+  const counts = useMemo(() => summaryCounts(threads), [threads]);
+  const filteredThreads = useMemo(() => applyFilter(threads, filter), [threads, filter]);
+  const { fileLevel, active, outdated } = useMemo(() => groupThreads(filteredThreads), [filteredThreads]);
 
   const threadIds = useMemo(() => new Set(threads.map((t) => t.id)), [threads]);
   const sessionOnly = useMemo(
@@ -276,7 +384,7 @@ export function CommentsPane({
     [comments, threadIds],
   );
 
-  const isEmpty = threads.length === 0 && sessionOnly.length === 0;
+  const isEmpty = threads.length === 0 && sessionOnly.length === 0 && pendingComments.length === 0;
 
   return (
     <aside className="pane pane-comments" aria-label="Comments">
@@ -293,6 +401,33 @@ export function CommentsPane({
           {refreshing ? "…" : "↻"}
         </button>
       </div>
+      {threads.length > 0 && (
+        <div className="thread-summary" data-testid="thread-summary">
+          <button
+            type="button"
+            className={`thread-summary-btn${filter === "open" ? " is-active" : ""}`}
+            onClick={() => handleFilter("open")}
+          >
+            {counts.open} open
+          </button>
+          <span className="thread-summary-sep">·</span>
+          <button
+            type="button"
+            className={`thread-summary-btn${filter === "resolved" ? " is-active" : ""}`}
+            onClick={() => handleFilter("resolved")}
+          >
+            {counts.resolved} resolved
+          </button>
+          <span className="thread-summary-sep">·</span>
+          <button
+            type="button"
+            className={`thread-summary-btn${filter === "outdated" ? " is-active" : ""}`}
+            onClick={() => handleFilter("outdated")}
+          >
+            {counts.outdated} outdated
+          </button>
+        </div>
+      )}
       {draft && (
         <Composer
           key={`${draft.anchor.start}-${draft.anchor.end}-${draft.anchor.quote}`}
@@ -304,37 +439,21 @@ export function CommentsPane({
       {!draft && isEmpty && (
         <p className="muted">Select text or an image in the document to comment.</p>
       )}
-      <ul className="comment-list" ref={listRef}>
-        {fileLevel.map((t) => (
-          <ThreadCard
-            key={t.id}
-            thread={t}
-            focused={t.id === focusedId}
-            onSelect={() => onSelect(t.id, null)}
-          />
-        ))}
-        {active.map((t) => (
-          <ThreadCard
-            key={t.id}
-            thread={t}
-            focused={t.id === focusedId}
-            onSelect={() => onSelect(t.id, threadRange(t))}
-          />
-        ))}
-        {sessionOnly.map((c) => (
-          <CommentCard
-            key={c.id}
-            comment={c}
-            focused={c.id === focusedId}
-            onSelect={() => onSelect(c.id, { start: c.requested_start, end: c.requested_end })}
-          />
-        ))}
-      </ul>
-      {outdated.length > 0 && (
-        <details className="outdated-section" ref={outdatedRef}>
-          <summary className="outdated-summary">Outdated ({outdated.length})</summary>
-          <ul className="comment-list">
-            {outdated.map((t) => (
+      {filter !== null ? (
+        <ul className="comment-list" ref={listRef}>
+          {filteredThreads.map((t) => (
+            <ThreadCard
+              key={t.id}
+              thread={t}
+              focused={t.id === focusedId}
+              onSelect={() => onSelect(t.id, threadRange(t))}
+            />
+          ))}
+        </ul>
+      ) : (
+        <>
+          <ul className="comment-list" ref={listRef}>
+            {fileLevel.map((t) => (
               <ThreadCard
                 key={t.id}
                 thread={t}
@@ -342,8 +461,47 @@ export function CommentsPane({
                 onSelect={() => onSelect(t.id, null)}
               />
             ))}
+            {active.map((t) => (
+              <ThreadCard
+                key={t.id}
+                thread={t}
+                focused={t.id === focusedId}
+                onSelect={() => onSelect(t.id, threadRange(t))}
+              />
+            ))}
+            {sessionOnly.map((c) => (
+              <CommentCard
+                key={c.id}
+                comment={c}
+                focused={c.id === focusedId}
+                onSelect={() => onSelect(c.id, { start: c.requested_start, end: c.requested_end })}
+              />
+            ))}
+            {pendingComments.map((p) => (
+              <PendingCommentCard
+                key={p.localId}
+                pending={p}
+                onRetry={() => onRetry(p.localId)}
+                onDiscard={() => onDiscard(p.localId)}
+              />
+            ))}
           </ul>
-        </details>
+          {outdated.length > 0 && (
+            <details className="outdated-section" ref={outdatedRef}>
+              <summary className="outdated-summary">Outdated ({outdated.length})</summary>
+              <ul className="comment-list">
+                {outdated.map((t) => (
+                  <ThreadCard
+                    key={t.id}
+                    thread={t}
+                    focused={t.id === focusedId}
+                    onSelect={() => onSelect(t.id, null)}
+                  />
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
       )}
     </aside>
   );

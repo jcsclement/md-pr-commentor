@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { api, ApiError, type CommentOut, type FileOut, type Health, type PrOut, type ThreadOut } from "./api";
-import { CommentsPane, type Draft } from "./components/CommentsPane";
+import { api, ApiError, type CommentIn, type CommentOut, type FileOut, type Health, type PrOut, type ThreadOut, newRequestId } from "./api";
+import { CommentsPane, type Draft, type PendingComment } from "./components/CommentsPane";
 import { DocumentPane, type FocusRange } from "./components/DocumentPane";
 import { threadRange } from "./components/threadUtils";
 import { previewAnchor } from "./markdown/anchor";
@@ -34,6 +34,8 @@ export default function App() {
   const [commentsByFile, setCommentsByFile] = useState<Record<string, CommentOut[]>>({});
   // WO-006: threads loaded from the API for each file (keyed the same as commentsByFile).
   const [threadsByFile, setThreadsByFile] = useState<Record<string, ThreadOut[]>>({});
+  // WO-008-2: pending comments (Posting… / Failed) keyed per file; survive file switches, not page reload.
+  const [pendingComments, setPendingComments] = useState<PendingComment[]>([]);
   const [threadsRefreshing, setThreadsRefreshing] = useState(false);
   const [focus, setFocus] = useState<FocusRange | null>(null);
   const [focusedCommentId, setFocusedCommentId] = useState<number | null>(null);
@@ -146,6 +148,10 @@ export default function App() {
   }
   const fileComments = useMemo(() => (fileKey ? (commentsByFile[fileKey] ?? []) : []), [commentsByFile, fileKey]);
   const fileThreads = useMemo(() => (fileKey ? (threadsByFile[fileKey] ?? []) : []), [threadsByFile, fileKey]);
+  const filePendingComments = useMemo(
+    () => pendingComments.filter((p) => p.fileKey === fileKey),
+    [pendingComments, fileKey],
+  );
 
   // Commented ranges: active thread ranges first, then session-only comments (not yet in thread list).
   const threadRanges = useMemo(
@@ -177,9 +183,11 @@ export default function App() {
     [loadedFile],
   );
 
-  async function postComment(body: string) {
+  function postComment(body: string) {
     if (!prRef || !selectedFile || !draft || !loadedFile) return;
-    const created = await api.createComment(prRef.owner, prRef.repo, prRef.number, {
+    const localId = newRequestId();
+    const capturedFileKey = fileKey;
+    const commentIn: CommentIn = {
       path: selectedFile,
       start_line: draft.anchor.start,
       end_line: draft.anchor.end,
@@ -187,13 +195,60 @@ export default function App() {
       kind: draft.anchor.kind,
       body,
       head_sha: loadedFile.sha,
-    });
-    setCommentsByFile((all) => ({ ...all, [fileKey]: [...(all[fileKey] ?? []), created] }));
+    };
+    setPendingComments((prev) => [
+      ...prev,
+      { localId, fileKey: capturedFileKey, owner: prRef.owner, repo: prRef.repo, number: prRef.number, commentIn, state: "posting" },
+    ]);
     setDraft(null);
     window.getSelection()?.removeAllRanges();
-    setFocusedCommentId(created.id);
-    setFocusKey((k) => k + 1);
-    setFocus({ start: created.requested_start, end: created.requested_end, key: Date.now() });
+    api.createComment(prRef.owner, prRef.repo, prRef.number, commentIn).then(
+      (created) => {
+        setPendingComments((prev) => prev.filter((p) => p.localId !== localId));
+        setCommentsByFile((all) => ({ ...all, [capturedFileKey]: [...(all[capturedFileKey] ?? []), created] }));
+        setFocusedCommentId(created.id);
+        setFocusKey((k) => k + 1);
+        setFocus({ start: created.requested_start, end: created.requested_end, key: Date.now() });
+      },
+      (err: unknown) => {
+        const errorMsg = err instanceof ApiError ? err.message : "Couldn't post the comment.";
+        setPendingComments((prev) =>
+          prev.map((p) => p.localId === localId ? { ...p, state: "failed" as const, error: errorMsg } : p),
+        );
+      },
+    );
+  }
+
+  function retryComment(localId: string) {
+    const pending = pendingComments.find((p) => p.localId === localId);
+    if (!pending) return;
+    setPendingComments((prev) =>
+      prev.map((p) => p.localId === localId ? { ...p, state: "posting" as const, error: undefined } : p),
+    );
+    api.createComment(pending.owner, pending.repo, pending.number, pending.commentIn).then(
+      (created) => {
+        setPendingComments((prev) => prev.filter((p) => p.localId !== localId));
+        setCommentsByFile((all) => ({
+          ...all,
+          [pending.fileKey]: [...(all[pending.fileKey] ?? []), created],
+        }));
+        if (pending.fileKey === fileKey) {
+          setFocusedCommentId(created.id);
+          setFocusKey((k) => k + 1);
+          setFocus({ start: created.requested_start, end: created.requested_end, key: Date.now() });
+        }
+      },
+      (err: unknown) => {
+        const errorMsg = err instanceof ApiError ? err.message : "Couldn't post the comment.";
+        setPendingComments((prev) =>
+          prev.map((p) => p.localId === localId ? { ...p, state: "failed" as const, error: errorMsg } : p),
+        );
+      },
+    );
+  }
+
+  function discardComment(localId: string) {
+    setPendingComments((prev) => prev.filter((p) => p.localId !== localId));
   }
   const openablePaths = useMemo(
     () => (pr ? pr.markdown_files.filter((f) => f.status !== "removed").map((f) => f.path) : []),
@@ -348,6 +403,7 @@ export default function App() {
           draft={draft}
           comments={fileComments}
           threads={fileThreads}
+          pendingComments={filePendingComments}
           focusedId={focusedCommentId}
           focusKey={focusKey}
           refreshing={threadsRefreshing}
@@ -358,6 +414,8 @@ export default function App() {
             if (range) setFocus({ start: range.start, end: range.end, key: Date.now() });
           }}
           onRefresh={refreshThreads}
+          onRetry={retryComment}
+          onDiscard={discardComment}
         />
       </main>
     </div>
