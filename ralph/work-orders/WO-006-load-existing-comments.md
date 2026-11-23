@@ -45,6 +45,7 @@ After WO-005: the right pane shows only comments posted in the current session.
 | AC-4 | Right pane lists the threads in document order; clicking a thread scrolls to and highlights its blocks; blocks with comments show a margin badge, and clicking the badge selects the thread | e2e | |
 | AC-5 | Outdated and file-level threads are shown as described; comment bodies are sanitised Markdown | vitest + e2e | |
 | AC-6 | Fast checks and e2e green; API docs regenerated; GitHub calls recorded | standard checks | |
+| AC-7 | Unit and integration tests listed in §7 exist, name the ACs they prove, and pass (`scripts\test.ps1`, `scripts\e2e.ps1`) | `scripts\test.ps1` (backend unit, integration, frontend unit) + `scripts\e2e.ps1` |  |
 
 ## 5. Plan items for the Ralph loop
 
@@ -59,7 +60,13 @@ AGENTS.md rules.
 
 ## 7. Test expectations
 
-`backend/tests/test_comments_list.py`, `e2e/threads.spec.ts`.
+**Unit**: `backend/tests/unit/test_threads.py` (thread building from `in_reply_to_id`, ordering, outdated and
+file-level handling), `backend/tests/unit/test_list_comments_provider.py` (pagination on stubbed responses, fake
+fixtures; AC-1); frontend `src/components/threads.test.ts` (document-order sorting, anchor → block mapping).
+
+**Integration**: `backend/tests/integration/test_comments_list_api.py` (`GET .../comments?path=` and `comment_count`
+through the app with the fake provider and with `github_client` including `GET /user` for `is_own`; AC-2, AC-3);
+Playwright `e2e/threads.spec.ts` (threads listed, badges, scroll/highlight both ways, outdated section; AC-4, AC-5).
 
 ## 8. Out of scope
 

@@ -42,7 +42,10 @@ Each criterion is checkable by a test or a command. Plan items cite these ids.
 
 | Id | Criterion | How it is checked | Done |
 |---|---|---|---|
-| AC-1 | … | test name / command |  |
+| AC-1 | … | layer + test file (unit / integration / e2e) |  |
+| AC-n | Unit and integration tests listed in §7 exist, name the ACs they prove, and pass (`scripts\test.ps1`, `scripts\e2e.ps1`) | `scripts\test.ps1` (backend unit, integration, frontend unit) + `scripts\e2e.ps1` |  |
+
+Every work order has the last row above: both test layers are required, written and run.
 
 ## 5. Plan items for the Ralph loop
 
@@ -56,7 +59,14 @@ Suggested split into one-iteration items (planning mode may refine it).
 
 ## 7. Test expectations
 
-New or changed tests, and which suites must stay green. Deleting tests or relaxing assertions needs a *needs human* note.
+Both layers are mandatory (AGENTS.md rule 7). List each test file with the ACs it proves:
+
+**Unit** — `backend/tests/unit/test_<x>.py`, `frontend/src/**/<x>.test.ts`: one module in isolation (… AC-n).
+
+**Integration** — `backend/tests/integration/test_<x>_api.py` through the app with `client` (fake provider) and
+`github_client` (real GitHub provider, canned HTTP); `e2e/<x>.spec.ts` for UI behaviour (… AC-n).
+
+Existing suites stay green. Deleting tests or relaxing assertions needs a *needs human* note.
 
 ## 8. Out of scope
 

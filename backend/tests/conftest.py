@@ -40,8 +40,43 @@ def _hermetic(monkeypatch):
 
 @pytest.fixture
 def client():
+    """Integration: the whole app with the fake provider."""
     from fastapi.testclient import TestClient
 
     from app.main import create_app
 
     return TestClient(create_app())
+
+
+@pytest.fixture
+def github_client(monkeypatch):
+    """Integration: the whole app with the real GitHub provider, its HTTP answered by canned responses.
+
+    ``client = github_client([httpx.Response(200, json=...), ...])`` - responses are returned in call order;
+    each request is appended to ``client.github_requests``. Uses httpx.MockTransport: no network is touched.
+    """
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from app.config import get_settings
+    from app.main import create_app
+    from app.providers import registry
+
+    def factory(responses: list):
+        it = iter(responses)
+        requests: list = []
+
+        def handler(request):
+            requests.append(request)
+            return next(it)
+
+        monkeypatch.setenv("PROVIDER", "github")
+        monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+        monkeypatch.setattr(registry, "test_transport", httpx.MockTransport(handler))
+        get_settings.cache_clear()
+        registry.get_provider.cache_clear()
+        client = TestClient(create_app())
+        client.github_requests = requests  # type: ignore[attr-defined]
+        return client
+
+    return factory

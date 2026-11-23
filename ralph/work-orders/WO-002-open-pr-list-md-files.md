@@ -47,7 +47,8 @@ WO-001 skeleton (2026-11-22): the PR-link form validates the link client-side on
 | AC-6 | Left pane: submitting a valid link loads the PR (title, #number, state shown in the header) and lists the Markdown files grouped by folder with a status badge; removed files greyed and not clickable; a PR with no Markdown changes says so; errors shown in the alert bar | e2e | ✅ |
 | AC-7 | The PR link and selected file are kept in the page URL; reloading reopens the same PR and file | e2e | ✅ |
 | AC-8 | Playwright suite in `e2e/` runs the built app against the backend with `PROVIDER=fake` on its own port; `scripts\e2e.ps1` runs it and exits non-zero on failure; `README.md` and `AGENTS.md` document it | run `scripts\e2e.ps1` | ✅ |
-| AC-9 | Fast checks and e2e green; API docs regenerated | `scripts\test.ps1`, `scripts\e2e.ps1`, `tests/test_api_docs.py` | ✅ |
+| AC-9 | Fast checks and e2e green; API docs regenerated | `scripts\test.ps1`, `scripts\e2e.ps1`, `tests/integration/test_api_docs.py` | ✅ |
+| AC-10 | Unit and integration tests listed in §7 exist, name the ACs they prove, and pass (`scripts\test.ps1`, `scripts\e2e.ps1`) | `scripts\test.ps1` (backend unit, integration, frontend unit) + `scripts\e2e.ps1` | ✅ |
 
 ## 5. Plan items for the Ralph loop
 
@@ -65,7 +66,12 @@ WO-001 skeleton (2026-11-22): the PR-link form validates the link client-side on
 
 ## 7. Test expectations
 
-New `backend/tests/test_prs.py`; e2e spec `e2e/files.spec.ts`. Existing suites stay green.
+**Unit** (`backend/tests/unit/`): `test_pr_providers.py` (fake fixtures, GitHub provider on stubbed responses,
+error mapping, pagination, 3000-file truncation; AC-1, AC-3, AC-4); frontend `src/prUrl.test.ts`.
+
+**Integration**: `backend/tests/integration/test_prs_api.py` (`GET /api/prs` with the fake provider, and with the real
+GitHub provider on canned HTTP via `github_client`: envelope for 404 and rate limit; observability records; AC-2, AC-3,
+AC-5); Playwright `e2e/files.spec.ts` (AC-6, AC-7).
 
 ## 8. Out of scope
 

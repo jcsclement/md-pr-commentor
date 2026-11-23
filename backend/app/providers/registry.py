@@ -8,6 +8,9 @@ from app.config import get_settings
 
 from .base import CodeHostProvider
 
+# Integration tests set an httpx.MockTransport here so the real GitHub provider runs without network.
+test_transport = None
+
 
 @lru_cache
 def get_provider() -> CodeHostProvider:
@@ -18,4 +21,4 @@ def get_provider() -> CodeHostProvider:
         return FakeProvider()
     from .github import GitHubProvider
 
-    return GitHubProvider(settings.github_token, settings.github_api_url)
+    return GitHubProvider(settings.github_token, settings.github_api_url, transport=test_transport)

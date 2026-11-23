@@ -19,9 +19,12 @@ _ROUTE_FILES = "/repos/{owner}/{repo}/pulls/{number}/files"
 class GitHubProvider(CodeHostProvider):
     name = "github"
 
-    def __init__(self, token: str, api_url: str = "https://api.github.com") -> None:
+    def __init__(
+        self, token: str, api_url: str = "https://api.github.com", transport: httpx.BaseTransport | None = None
+    ) -> None:
         self._token = token
         self._api_url = api_url.rstrip("/")
+        self._transport = transport  # tests inject httpx.MockTransport; None = real network
 
     @property
     def configured(self) -> bool:
@@ -107,7 +110,7 @@ class GitHubProvider(CodeHostProvider):
             "X-GitHub-Api-Version": "2022-11-28",
         }
         with record_call(self.name, method, route) as rec:
-            with httpx.Client(timeout=20) as client:
+            with httpx.Client(timeout=20, transport=self._transport) as client:
                 resp = client.request(method, url, headers=headers, **kwargs)
             rec.status = resp.status_code
             remaining = resp.headers.get("x-ratelimit-remaining")

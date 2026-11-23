@@ -13,7 +13,6 @@ param(
     [int]$MaxIterations = 10,
     [string]$RunId = "",
     [switch]$DryRun,
-    [int]$E2eEvery = 3,
     [int]$MaxConsecutiveFailures = 3
 )
 $ErrorActionPreference = "Continue"  # native tools (git, claude) write to stderr; exit codes are checked instead
@@ -63,6 +62,17 @@ function Invoke-E2e([string]$wt) {
     return ($LASTEXITCODE -eq 0)
 }
 
+# Every item that changes source must add or change tests (AGENTS.md rule 7: unit and integration for every WO).
+function Test-TestsMissing([string]$wt) {
+    Push-Location $wt
+    try {
+        $changed = @(git status --porcelain --untracked-files=all | ForEach-Object { $_.Substring(3).Trim('"') -replace '\\', '/' })
+        $tests = @($changed | Where-Object { $_ -match '^(backend/tests/(unit|integration)/.+\.py|frontend/src/.+\.test\.tsx?|e2e/.+\.spec\.ts)$' })
+        $source = @($changed | Where-Object { ($_ -match '^(backend/app/|frontend/src/)') -and ($_ -notmatch '\.test\.tsx?$') })
+        return ($source.Count -gt 0 -and $tests.Count -eq 0)
+    } finally { Pop-Location }
+}
+
 function Test-ProtectedTouched([string]$wt) {
     Push-Location $wt
     try {
@@ -98,7 +108,7 @@ if ($DryRun) {
     Write-Host "Run $RunId - mode $Mode - worktree $wt - branch $branch"
     Write-Host ("Next item: " + $(if ($Mode -eq "plan") { "(planning pass)" } elseif ($open.Count) { $open[0] } else { "none - queue empty" }))
     Write-Host "Command: claude -p <ralph/PROMPT_$Mode.md> --permission-mode acceptEdits --allowedTools `"$allowedTools`" --output-format json"
-    $e2eNote = if ($Mode -eq "build") { "; scripts\e2e.ps1 every $E2eEvery items and at the end" } else { "" }
+    $e2eNote = if ($Mode -eq "build") { "; source changes need test changes; scripts\e2e.ps1 after every item" } else { "" }
     Write-Host ("Checks after the iteration: scripts\test.ps1" + $e2eNote)
     exit 0
 }
@@ -151,13 +161,15 @@ try {
         }
         # An iteration that ends without its summary did not finish its item (e.g. ran out of turns): discard it.
         if ($ok -and $Mode -eq "build" -and -not (Test-Path $summaryFile)) { $ok = $false; Write-Report "Incomplete: no ralph/.iteration-summary written" }
-        if ($ok -and $Mode -eq "build") { $ok = Invoke-Checks $wt; Write-Report "Fast checks: $(if ($ok) { 'green' } else { 'RED' })" }
+        if ($ok -and $Mode -eq "build" -and (Test-TestsMissing $wt)) { $ok = $false; Write-Report "Rejected: source changed but no unit/integration test added or changed" }
+        if ($ok -and $Mode -eq "build") { $ok = Invoke-Checks $wt; Write-Report "Fast checks (unit + integration): $(if ($ok) { 'green' } else { 'RED' })" }
+        if ($ok -and $Mode -eq "build") { $ok = Invoke-E2e $wt; Write-Report "End-to-end: $(if ($ok) { 'green' } else { 'RED' })" }
 
         Push-Location $wt
         try {
             if ($ok) {
                 git add -A
-                git commit -q -m "$summary" -m "Ralph run $RunId, iteration $i ($Mode). Fast checks green." -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+                git commit -q -m "$summary" -m "Ralph run $RunId, iteration $i ($Mode). Unit, integration and e2e checks green." -m "Co-Authored-By: Claude <noreply@anthropic.com>"
                 $failures = 0; $committed++
                 Write-Report "Committed: $(git log -1 --format='%h %s')"
             } else {
@@ -173,15 +185,8 @@ try {
 
         if ($failures -ge $MaxConsecutiveFailures) { $stopReason = "$failures failed iterations in a row"; break }
         if ((Get-NeedsHumanCount $plan) -gt $needsHumanBefore) { $stopReason = "NEEDS HUMAN"; break }
-        if ($Mode -eq "build" -and $ok -and ($committed % $E2eEvery -eq 0)) {
-            if (-not (Invoke-E2e $wt)) { $stopReason = "e2e regression"; break }
-        }
     }
 
-    if ($Mode -eq "build" -and $committed -gt 0 -and $stopReason -ne "e2e regression") {
-        $e2e = Invoke-E2e $wt
-        Write-Report "Final e2e: $(if ($e2e) { 'green' } else { 'RED' })"
-    }
     Write-Report "`n## Result`n`nStop reason: $stopReason. Commits: $committed. Branch: ``$branch`` (not pushed; review and merge by hand)."
 } finally {
     Remove-Item $lockFile -ErrorAction SilentlyContinue

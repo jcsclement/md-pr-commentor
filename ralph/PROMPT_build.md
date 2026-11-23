@@ -4,13 +4,18 @@ You are the BUILD station of a Ralph loop for this repository. Do exactly ONE pl
 2. Pick the first open item (`- [ ]`) whose dependencies are done. Read the work order it cites — goal, decisions,
    the acceptance criteria it names, constraints, out of scope. The work order is the spec: build exactly that.
 3. Search the code before writing; reuse what exists. Implement the item fully: code, tests for the ACs it cites,
-   docs it affects. Follow every standing rule in `AGENTS.md`, in particular:
+   docs it affects. **Tests are part of the item, in both layers (AGENTS.md rule 7):** write the unit tests
+   (`backend/tests/unit/`, `frontend/src/**/*.test.ts`) and integration tests (`backend/tests/integration/` with the
+   `client` and `github_client` fixtures; `e2e/*.spec.ts` for UI) that the work order's §7 lists for this item's
+   ACs. Write tests first where you can. An item that changes source without adding or changing tests is rejected
+   by the driver. Follow every standing rule in `AGENTS.md`, in particular:
    - every outbound call to a code host goes through `app.observability.record_call`;
    - API changes ⇒ run `.\scripts\api-docs.ps1` and include `docs/apis/`;
    - tests use the fake provider (add fixtures under `backend/app/providers/fixtures/`), never the network;
    - LF line endings; no secrets; never open `backend/.env`.
-4. Run `.\scripts\test.ps1` until it is green. If the item touches the UI, also run `.\scripts\e2e.ps1` (once it
-   exists) for the checks the item adds.
+4. Run `.\scripts\test.ps1` (backend unit, backend integration, guardrails, frontend unit, type-check, build) until
+   it is green. If the item touches the UI, also try `.\scripts\e2e.ps1`; if your sandbox blocks it, say so in the
+   plan note — the driver runs it after every item and discards the item if it is red.
 5. Update `ralph/IMPLEMENTATION_PLAN.md`: mark the item `[x]` with a one-line note (what you did, anything the next
    iteration should know). In the work order, tick (✅) only the ACs you proved with a passing test, and set its
    **Status** to `in-production` if it was `approved`. Add useful operational facts to `AGENTS.md` → **Learned**.

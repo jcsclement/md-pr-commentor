@@ -11,7 +11,7 @@ what to build (approving a work order) and what ships (merging the branch).
 | 1. Intake | A feature request | A work order in [TEMPLATE.md](work-orders/TEMPLATE.md) | Human, or the agent drafts and a human approves | **Spec gate:** status `approved`, no open questions |
 | 2. Plan | Approved work orders + code | Ordered items in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), each citing its WO and ACs | Agent, `-Mode plan` ([PROMPT_plan.md](PROMPT_plan.md)) | Human skims the plan before the first build run |
 | 3. Build | The top open plan item | Code, tests, docs for that one item | Agent, `-Mode build` ([PROMPT_build.md](PROMPT_build.md)) | — |
-| 4. Verify | The iteration's changes | Pass / fail | Driver ([loop.ps1](loop.ps1)) | **Quality gate:** `scripts\test.ps1` green, no protected path touched; `scripts\e2e.ps1` every 3 items and at the end |
+| 4. Verify | The iteration's changes | Pass / fail | Driver ([loop.ps1](loop.ps1)) | **Quality gate, after every item:** source changes come with unit/integration test changes; `scripts\test.ps1` (backend unit + integration + guardrails, frontend unit) green; `scripts\e2e.ps1` green; no protected path touched |
 | 5. Review | The run branch | Merge, rework or reject | Human | **Release gate:** human review and merge |
 
 ## Each iteration
@@ -37,7 +37,7 @@ your working copy, and never pushes or merges. Run reports go to `ralph/runs/<ru
 ## Stop conditions
 
 No open items · `-MaxIterations` reached · `ralph\STOP` exists · 3 failed iterations in a row · an item marked
-`NEEDS HUMAN` in the plan · the end-of-run e2e check fails.
+`NEEDS HUMAN` in the plan. A red check discards that item; it doesn't stop the run.
 
 ## Guardrails
 

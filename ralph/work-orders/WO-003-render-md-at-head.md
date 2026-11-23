@@ -42,12 +42,13 @@ After WO-002: the left pane lists files; the middle pane is a placeholder (`fron
 |---|---|---|---|
 | AC-1 | Provider method `get_file(ref, path, sha)` returns the file text at a commit (GitHub contents API with the raw media type; fake from fixtures); files over 1 MB are refused with 413 `file_too_large` | provider tests | |
 | AC-2 | `GET /api/prs/{owner}/{repo}/{number}/file?path=` returns `{path, sha, text, changed_lines, commentable_lines, has_patch}` at head; a removed or non-Markdown path is 404 `file_not_in_pr` | API tests | |
-| AC-3 | Patch parsing: added and context lines on the RIGHT side are computed correctly for several hunks, a new file, a rename with changes, and "\ No newline at end of file" | unit tests `tests/test_diff.py` | |
+| AC-3 | Patch parsing: added and context lines on the RIGHT side are computed correctly for several hunks, a new file, a rename with changes, and "\ No newline at end of file" | unit tests `tests/unit/test_diff.py` | |
 | AC-4 | The middle pane renders headings, lists, task lists, tables, code with highlighting, block quotes, footnotes, inline HTML (sanitised: no `<script>`, no `on*=` handlers, no `javascript:` URLs) | vitest on the renderer + e2e on the sample `README.md` | |
 | AC-5 | Every rendered block element has `data-line-start` / `data-line-end` matching its source lines | vitest: for a fixture document, each block's range covers the expected source lines | |
 | AC-6 | Blocks containing changed lines carry the changed marker; the toggle dims unchanged blocks; no markers and the note when there is no patch | vitest + e2e | |
 | AC-7 | Loading and error states in the middle pane; switching files keeps the scroll position per file for the session | e2e | |
 | AC-8 | Fast checks and e2e green; API docs regenerated; GitHub calls recorded | standard checks | |
+| AC-9 | Unit and integration tests listed in §7 exist, name the ACs they prove, and pass (`scripts\test.ps1`, `scripts\e2e.ps1`) | `scripts\test.ps1` (backend unit, integration, frontend unit) + `scripts\e2e.ps1` |  |
 
 ## 5. Plan items for the Ralph loop
 
@@ -64,7 +65,15 @@ After WO-002: the left pane lists files; the middle pane is a placeholder (`fron
 
 ## 7. Test expectations
 
-`backend/tests/test_diff.py`, `backend/tests/test_file.py`, `frontend/src/markdown/*.test.ts`, `e2e/render.spec.ts`.
+**Unit**: `backend/tests/unit/test_diff.py` (patch parsing: hunks, new file, rename, no-newline; AC-3),
+`backend/tests/unit/test_file_provider.py` (`get_file` on GitHub with stubbed responses and on the fake, 1 MB guard;
+AC-1); frontend `src/markdown/render.test.ts` (GFM features, sanitising, source-line attributes, changed markers;
+AC-4, AC-5, AC-6).
+
+**Integration**: `backend/tests/integration/test_file_api.py` (`GET .../file` through the app with the fake provider and
+with `github_client`: text, `changed_lines`, `commentable_lines`, 404 `file_not_in_pr`, 413, recorded calls; AC-1,
+AC-2, AC-8); Playwright `e2e/render.spec.ts` (rendered sample README, markers, toggle, loading/error, scroll; AC-4,
+AC-6, AC-7).
 
 ## 8. Out of scope
 
