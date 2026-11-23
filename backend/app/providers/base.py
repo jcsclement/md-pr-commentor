@@ -75,3 +75,11 @@ class CodeHostProvider(ABC):
     @abstractmethod
     def list_changed_files(self, ref: PullRequestRef) -> tuple[list[ChangedFile], bool]:
         """Return (files, truncated). truncated=True when GitHub capped the list at 3000."""
+
+    @abstractmethod
+    def get_file(self, ref: PullRequestRef, path: str, sha: str) -> str:
+        """Return file text at a commit SHA. Raises ProviderError(413, 'file_too_large', ...) if over 1 MB."""
+
+    @abstractmethod
+    def get_raw(self, ref: PullRequestRef, path: str, sha: str) -> bytes:
+        """Return a file's bytes at a commit SHA (WO-004: images). 404 'file_not_found' if it doesn't exist."""

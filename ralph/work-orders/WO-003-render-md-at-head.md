@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-003 |
-| **Status** | approved |
-| **Branch** | — |
-| **PR** | — |
+| **Status** | in-review |
+| **Branch** | `ralph/20261122-wo003` |
+| **PR** | Giftlin2026/md-pr-commenter#3 |
 | **Priority** | P1 |
 | **Size** | M |
 | **Source** | Product owner request in chat, 2026-11-22 (feature 5: "middle pane renders the selected .md read-only"; decision: PR head + changed-line highlight) |
@@ -40,15 +40,15 @@ After WO-002: the left pane lists files; the middle pane is a placeholder (`fron
 
 | Id | Criterion | How it is checked | Done |
 |---|---|---|---|
-| AC-1 | Provider method `get_file(ref, path, sha)` returns the file text at a commit (GitHub contents API with the raw media type; fake from fixtures); files over 1 MB are refused with 413 `file_too_large` | provider tests | |
-| AC-2 | `GET /api/prs/{owner}/{repo}/{number}/file?path=` returns `{path, sha, text, changed_lines, commentable_lines, has_patch}` at head; a removed or non-Markdown path is 404 `file_not_in_pr` | API tests | |
-| AC-3 | Patch parsing: added and context lines on the RIGHT side are computed correctly for several hunks, a new file, a rename with changes, and "\ No newline at end of file" | unit tests `tests/unit/test_diff.py` | |
-| AC-4 | The middle pane renders headings, lists, task lists, tables, code with highlighting, block quotes, footnotes, inline HTML (sanitised: no `<script>`, no `on*=` handlers, no `javascript:` URLs) | vitest on the renderer + e2e on the sample `README.md` | |
-| AC-5 | Every rendered block element has `data-line-start` / `data-line-end` matching its source lines | vitest: for a fixture document, each block's range covers the expected source lines | |
-| AC-6 | Blocks containing changed lines carry the changed marker; the toggle dims unchanged blocks; no markers and the note when there is no patch | vitest + e2e | |
-| AC-7 | Loading and error states in the middle pane; switching files keeps the scroll position per file for the session | e2e | |
-| AC-8 | Fast checks and e2e green; API docs regenerated; GitHub calls recorded | standard checks | |
-| AC-9 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) |  |
+| AC-1 | Provider method `get_file(ref, path, sha)` returns the file text at a commit (GitHub contents API with the raw media type; fake from fixtures); files over 1 MB are refused with 413 `file_too_large` | provider tests | ✅ |
+| AC-2 | `GET /api/prs/{owner}/{repo}/{number}/file?path=` returns `{path, sha, text, changed_lines, commentable_lines, has_patch}` at head; a removed or non-Markdown path is 404 `file_not_in_pr` | API tests | ✅ |
+| AC-3 | Patch parsing: added and context lines on the RIGHT side are computed correctly for several hunks, a new file, a rename with changes, and "\ No newline at end of file" | unit tests `tests/unit/test_diff.py` | ✅ |
+| AC-4 | The middle pane renders headings, lists, task lists, tables, code with highlighting, block quotes, footnotes, inline HTML (sanitised: no `<script>`, no `on*=` handlers, no `javascript:` URLs) | vitest on the renderer + e2e on the sample `README.md` | ✅ |
+| AC-5 | Every rendered block element has `data-line-start` / `data-line-end` matching its source lines | vitest: for a fixture document, each block's range covers the expected source lines | ✅ |
+| AC-6 | Blocks containing changed lines carry the changed marker; the toggle dims unchanged blocks; no markers and the note when there is no patch | vitest + e2e | ✅ |
+| AC-7 | Loading and error states in the middle pane; switching files keeps the scroll position per file for the session | e2e | ✅ |
+| AC-8 | Fast checks and e2e green; API docs regenerated; GitHub calls recorded | standard checks | ✅ |
+| AC-9 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) | ✅ |
 
 ## 5. Plan items for the Ralph loop
 
