@@ -21,7 +21,7 @@ body { margin: 0; }
 .panes { flex: 1; display: grid; grid-template-columns: 260px 1fr 340px; min-height: 0; }
 .pane { overflow: auto; padding: 12px 16px; background: #fff; }
 .pane + .pane { border-left: 1px solid var(--border); }
-.pane > h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 8px; }
+.pane > h2, .comments-header > h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 8px; }
 .pane-doc { background: #fff; }
 .muted { color: var(--muted); font-size: 14px; }
 
