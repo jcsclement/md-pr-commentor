@@ -20,6 +20,7 @@ from .base import (
     PullRequest,
     PullRequestRef,
     ReviewComment,
+    ThreadStatus,
 )
 from .github import GitHubProvider, _build_threads  # parse_url reuse only
 
@@ -42,6 +43,13 @@ _FILE_CONTENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
 # Maps (owner, repo, number) → flat comments fixture or None (None = no existing comments)
 _COMMENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
     ("octo", "handbook", 7): "pr_7_comments.json",
+    ("octo", "handbook", 8): None,
+    ("octo", "handbook", 9): None,
+}
+
+# Maps (owner, repo, number) → thread status fixture or None (None = no status data)
+_THREAD_STATUS_FIXTURES: dict[tuple[str, str, int], str | None] = {
+    ("octo", "handbook", 7): "pr_7_thread_status.json",
     ("octo", "handbook", 8): None,
     ("octo", "handbook", 9): None,
 }
@@ -196,3 +204,27 @@ class FakeProvider(CodeHostProvider):
             )
 
         return _build_threads(flat, _FAKE_USER)
+
+    def list_thread_status(self, ref: PullRequestRef) -> list[ThreadStatus]:
+        key = (ref.owner, ref.repo, ref.number)
+        with record_call(self.name, "POST", "ReviewThreadStatus") as rec:
+            if key not in _PR_FIXTURES:
+                rec.status = 404
+                raise ProviderError(404, "pr_not_found", "Pull request not found or the token can't see it.")
+            fixture_file = _THREAD_STATUS_FIXTURES.get(key)
+            if fixture_file is None:
+                rec.status = 200
+                return []
+            raw = _load_json(fixture_file)
+            rec.status = 200
+        return [
+            ThreadStatus(
+                root_comment_id=item["root_comment_id"],
+                path=item["path"],
+                resolved=item["resolved"],
+                outdated=item["outdated"],
+                replies=item["replies"],
+                last_activity=item.get("last_activity"),
+            )
+            for item in raw
+        ]

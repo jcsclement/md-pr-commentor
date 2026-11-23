@@ -1,4 +1,4 @@
-"""Review comment endpoints: POST (create) and GET (list threads) — WO-005 and WO-006."""
+"""Review comment endpoints: POST (create) and GET (list threads) — WO-005, WO-006, WO-008."""
 
 from __future__ import annotations
 
@@ -67,6 +67,13 @@ class ReplyOut(BaseModel):
     is_own: bool
 
 
+class ThreadStatusOut(BaseModel):
+    resolved: bool
+    outdated: bool
+    replies: int
+    last_activity: str | None
+
+
 class ThreadOut(BaseModel):
     id: int
     path: str
@@ -83,6 +90,12 @@ class ThreadOut(BaseModel):
     html_url: str
     is_own: bool
     replies: list[ReplyOut]
+    status: ThreadStatusOut | None = None
+
+
+class ThreadsResponse(BaseModel):
+    threads: list[ThreadOut]
+    status_unavailable: str | None = None
 
 
 @router.post(
@@ -141,13 +154,28 @@ def _thread_sort_key(t: ThreadOut) -> tuple:
 
 @router.get(
     "/prs/{owner}/{repo}/{number}/comments",
-    response_model=list[ThreadOut],
-    summary="List existing review comment threads on a Markdown file (WO-006, AC-2)",
+    response_model=ThreadsResponse,
+    summary="List existing review comment threads on a Markdown file (WO-006 AC-2, WO-008 AC-2)",
 )
-def list_comment_threads(owner: str, repo: str, number: int, path: str) -> list[ThreadOut]:
+def list_comment_threads(owner: str, repo: str, number: int, path: str) -> ThreadsResponse:
     provider = get_provider()
     ref = PullRequestRef(owner=owner, repo=repo, number=number)
     all_threads = provider.list_comments(ref)
+
+    # Fetch GraphQL thread status; degrade gracefully on failure (AC-2 WO-008).
+    status_unavailable: str | None = None
+    status_map: dict[int, ThreadStatusOut] = {}
+    try:
+        for s in provider.list_thread_status(ref):
+            status_map[s.root_comment_id] = ThreadStatusOut(
+                resolved=s.resolved,
+                outdated=s.outdated,
+                replies=s.replies,
+                last_activity=s.last_activity,
+            )
+    except ProviderError as exc:
+        status_unavailable = exc.code
+
     threads = [
         ThreadOut(
             id=t.id,
@@ -177,9 +205,10 @@ def list_comment_threads(owner: str, repo: str, number: int, path: str) -> list[
                 )
                 for r in t.replies
             ],
+            status=status_map.get(t.id),
         )
         for t in all_threads
         if t.path == path
     ]
     threads.sort(key=_thread_sort_key)
-    return threads
+    return ThreadsResponse(threads=threads, status_unavailable=status_unavailable)

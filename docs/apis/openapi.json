@@ -567,6 +567,16 @@
             ],
             "title": "Start Line"
           },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThreadStatusOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "subject_type": {
             "enum": [
               "line",
@@ -598,6 +608,68 @@
           "replies"
         ],
         "title": "ThreadOut",
+        "type": "object"
+      },
+      "ThreadStatusOut": {
+        "properties": {
+          "last_activity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity"
+          },
+          "outdated": {
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "resolved": {
+            "title": "Resolved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "resolved",
+          "outdated",
+          "replies",
+          "last_activity"
+        ],
+        "title": "ThreadStatusOut",
+        "type": "object"
+      },
+      "ThreadsResponse": {
+        "properties": {
+          "status_unavailable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Unavailable"
+          },
+          "threads": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadOut"
+            },
+            "title": "Threads",
+            "type": "array"
+          }
+        },
+        "required": [
+          "threads"
+        ],
+        "title": "ThreadsResponse",
         "type": "object"
       },
       "ValidationError": {
@@ -827,11 +899,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ThreadOut"
-                  },
-                  "title": "Response List Comment Threads Api Prs  Owner   Repo   Number  Comments Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/ThreadsResponse"
                 }
               }
             },
@@ -848,7 +916,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "List existing review comment threads on a Markdown file (WO-006, AC-2)",
+        "summary": "List existing review comment threads on a Markdown file (WO-006 AC-2, WO-008 AC-2)",
         "tags": [
           "comments"
         ]

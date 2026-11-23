@@ -76,6 +76,13 @@ export interface ReplyOut {
   is_own: boolean;
 }
 
+export interface ThreadStatusOut {
+  resolved: boolean;
+  outdated: boolean;
+  replies: number;
+  last_activity: string | null;
+}
+
 export interface ThreadOut {
   id: number;
   path: string;
@@ -92,6 +99,12 @@ export interface ThreadOut {
   html_url: string;
   is_own: boolean;
   replies: ReplyOut[];
+  status?: ThreadStatusOut | null;
+}
+
+export interface ThreadsResponse {
+  threads: ThreadOut[];
+  status_unavailable: string | null;
 }
 
 export class ApiError extends Error {
@@ -134,7 +147,7 @@ export const api = {
       `/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/file?path=${encodeURIComponent(path)}`,
     ),
   getThreads: (owner: string, repo: string, number: number, path: string) =>
-    request<ThreadOut[]>(
+    request<ThreadsResponse>(
       `/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments?path=${encodeURIComponent(path)}`,
     ),
 };

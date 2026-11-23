@@ -8,6 +8,7 @@ WO-001 defines the shape; the methods are filled in by the feature work orders:
 | ``get_file``, ``get_raw`` | WO-003, WO-004 |
 | ``create_comment`` | WO-005 |
 | ``list_comments`` | WO-006 |
+| ``list_thread_status`` | WO-008 |
 | ``reply``, ``update_comment``, ``delete_comment`` | WO-007 |
 
 Each work order adds the data classes it needs to this module.
@@ -150,3 +151,19 @@ class CodeHostProvider(ABC):
     @abstractmethod
     def list_comments(self, ref: PullRequestRef) -> list[CommentThread]:
         """Return all review comment threads on the PR across all files (WO-006)."""
+
+    @abstractmethod
+    def list_thread_status(self, ref: PullRequestRef) -> list[ThreadStatus]:
+        """Return thread status for all review threads via GraphQL (WO-008)."""
+
+
+@dataclass(frozen=True)
+class ThreadStatus:
+    """GraphQL-sourced status for a single review thread (WO-008)."""
+
+    root_comment_id: int
+    path: str
+    resolved: bool
+    outdated: bool
+    replies: int
+    last_activity: str | None  # ISO-8601 datetime of the latest comment's updatedAt

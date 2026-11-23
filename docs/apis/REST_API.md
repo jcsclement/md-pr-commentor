@@ -13,7 +13,7 @@ Errors use one envelope: `{"error": {"code": "...", "message": "..."}}`.
 | `GET` | `/api/observability/calls` | Recent recorded calls, newest first |
 | `GET` | `/api/prs` | Load a PR and list its changed Markdown files |
 | `POST` | `/api/prs/{owner}/{repo}/{number}/comments` | Post a review comment on selected source lines (line comment inside the diff, file-level outside) |
-| `GET` | `/api/prs/{owner}/{repo}/{number}/comments` | List existing review comment threads on a Markdown file (WO-006, AC-2) |
+| `GET` | `/api/prs/{owner}/{repo}/{number}/comments` | List existing review comment threads on a Markdown file (WO-006 AC-2, WO-008 AC-2) |
 | `GET` | `/api/prs/{owner}/{repo}/{number}/file` | Fetch a Markdown file at the PR's head commit |
 | `GET` | `/api/prs/{owner}/{repo}/{number}/raw` | An image from the repository at the PR's head commit (relative images in Markdown; private repos too) |
 
@@ -66,7 +66,7 @@ Request body: `CommentIn`
 
 ### `GET /api/prs/{owner}/{repo}/{number}/comments`
 
-List existing review comment threads on a Markdown file (WO-006, AC-2)
+List existing review comment threads on a Markdown file (WO-006 AC-2, WO-008 AC-2)
 
 | Parameter | In | Type | Required |
 |---|---|---|---|
@@ -75,7 +75,7 @@ List existing review comment threads on a Markdown file (WO-006, AC-2)
 | `number` | path | integer | True |
 | `path` | query | string | True |
 
-- **200** Successful Response: `list[ThreadOut]`
+- **200** Successful Response: `ThreadsResponse`
 
 - **422** Validation Error: `HTTPValidationError`
 
@@ -247,6 +247,23 @@ An image from the repository at the PR's head commit (relative images in Markdow
 | `html_url` | string | True |
 | `is_own` | boolean | True |
 | `replies` | list[ReplyOut] | True |
+| `status` | ThreadStatusOut | null | False |
+
+### ThreadStatusOut
+
+| Field | Type | Required |
+|---|---|---|
+| `resolved` | boolean | True |
+| `outdated` | boolean | True |
+| `replies` | integer | True |
+| `last_activity` | string | null | True |
+
+### ThreadsResponse
+
+| Field | Type | Required |
+|---|---|---|
+| `threads` | list[ThreadOut] | True |
+| `status_unavailable` | string | null | False |
 
 ### ValidationError
 

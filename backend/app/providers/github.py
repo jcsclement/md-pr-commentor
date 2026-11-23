@@ -19,11 +19,34 @@ from .base import (
     PullRequest,
     PullRequestRef,
     ReviewComment,
+    ThreadStatus,
 )
 
 _PR_URL = re.compile(r"^https?://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)(?:[/?#].*)?$")
 
 _ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"
+_ROUTE_GRAPHQL = "ReviewThreadStatus"  # operation name used as the observability route for GraphQL
+
+_REVIEW_THREAD_STATUS_QUERY = """
+query ReviewThreadStatus($owner: String!, $repo: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) {
+      reviewThreads(first: 100, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          isResolved
+          isOutdated
+          path
+          comments(first: 100) {
+            totalCount
+            nodes { databaseId createdAt updatedAt }
+          }
+        }
+      }
+    }
+  }
+}
+"""
 _ROUTE_FILES = "/repos/{owner}/{repo}/pulls/{number}/files"
 _ROUTE_CONTENTS = "/repos/{owner}/{repo}/contents/{path}"
 _ROUTE_COMMENTS = "/repos/{owner}/{repo}/pulls/{number}/comments"
@@ -198,6 +221,75 @@ class GitHubProvider(CodeHostProvider):
                 break
             page += 1
         return _build_threads(flat, self_login)
+
+    def list_thread_status(self, ref: PullRequestRef) -> list[ThreadStatus]:
+        statuses: list[ThreadStatus] = []
+        after: str | None = None
+        while True:
+            variables: dict = {
+                "owner": ref.owner,
+                "repo": ref.repo,
+                "number": ref.number,
+                "after": after,
+            }
+            data = self._graphql_query(_REVIEW_THREAD_STATUS_QUERY, variables)
+            review_threads = (data.get("repository") or {}).get("pullRequest") or {}
+            review_threads = (review_threads.get("reviewThreads")) or {}
+            nodes = review_threads.get("nodes") or []
+            page_info = review_threads.get("pageInfo") or {}
+            for node in nodes:
+                comments = node.get("comments") or {}
+                comment_nodes = comments.get("nodes") or []
+                total = comments.get("totalCount", 0)
+                if not comment_nodes:
+                    continue
+                root = comment_nodes[0]
+                last = comment_nodes[-1]
+                statuses.append(
+                    ThreadStatus(
+                        root_comment_id=root["databaseId"],
+                        path=node.get("path", ""),
+                        resolved=bool(node.get("isResolved")),
+                        outdated=bool(node.get("isOutdated")),
+                        replies=max(0, total - 1),
+                        last_activity=last.get("updatedAt"),
+                    )
+                )
+            if not page_info.get("hasNextPage"):
+                break
+            after = page_info.get("endCursor")
+        return statuses
+
+    def _graphql_query(self, query: str, variables: dict) -> dict:
+        """POST a GraphQL query; records each call with the operation name as route."""
+        if not self._token:
+            raise ProviderError(503, "token_missing", "GITHUB_TOKEN is not set in backend/.env.")
+        with record_call(self.name, "POST", _ROUTE_GRAPHQL) as rec:
+            try:
+                with httpx.Client(timeout=20, transport=self._transport) as client:
+                    resp = client.post(
+                        self._api_url + "/graphql",
+                        json={"query": query, "variables": variables},
+                        headers={
+                            "Authorization": f"Bearer {self._token}",
+                            "Accept": "application/vnd.github+json",
+                            "X-GitHub-Api-Version": "2022-11-28",
+                        },
+                    )
+            except httpx.RequestError as exc:
+                raise ProviderError(
+                    502, "github_unreachable", f"Could not reach GitHub: {type(exc).__name__}."
+                ) from exc
+            rec.status = resp.status_code
+            remaining = resp.headers.get("x-ratelimit-remaining")
+            rec.rate_limit_remaining = int(remaining) if remaining and remaining.isdigit() else None
+        if resp.status_code != 200:
+            self._raise_for_status(resp)
+        body = resp.json()
+        if body.get("errors"):
+            err = body["errors"][0]
+            raise ProviderError(502, "graphql_error", f"GraphQL error: {err.get('message', 'unknown')}")
+        return body.get("data") or {}
 
     def _get_self_login(self) -> str:
         if not hasattr(self, "_self_login"):

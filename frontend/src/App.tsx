@@ -117,9 +117,9 @@ export default function App() {
     const { owner, repo, number } = prRef;
     const path = selectedFile;
     api.getThreads(owner, repo, number, path).then(
-      (threads) => {
+      (data) => {
         if (!current) return;
-        setThreadsByFile((all) => ({ ...all, [key]: threads }));
+        setThreadsByFile((all) => ({ ...all, [key]: data.threads }));
       },
       () => {},
     );
@@ -137,8 +137,8 @@ export default function App() {
     const path = selectedFile;
     setThreadsRefreshing(true);
     api.getThreads(owner, repo, number, path).then(
-      (threads) => {
-        setThreadsByFile((all) => ({ ...all, [key]: threads }));
+      (data) => {
+        setThreadsByFile((all) => ({ ...all, [key]: data.threads }));
         setThreadsRefreshing(false);
       },
       () => setThreadsRefreshing(false),

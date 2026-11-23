@@ -1,6 +1,6 @@
 """Integration tests: GET /api/prs/.../comments?path= and comment_count in GET /api/prs.
 
-WO-006, AC-2, AC-3.
+WO-006, AC-2, AC-3.  Response envelope changed by WO-008: {threads: [...], status_unavailable: ...}.
 """
 
 from __future__ import annotations
@@ -19,10 +19,12 @@ PR8_URL = "https://github.com/octo/handbook/pull/8"
 
 
 def test_list_threads_returns_200_with_threads(client):
-    """AC-2: endpoint returns 200 with a list of thread objects."""
+    """AC-2: endpoint returns 200 with an envelope containing a list of thread objects."""
     r = client.get(COMMENTS_URL, params={"path": "README.md"})
     assert r.status_code == 200
-    threads = r.json()
+    body = r.json()
+    assert "threads" in body
+    threads = body["threads"]
     assert isinstance(threads, list)
     assert len(threads) >= 1
 
@@ -30,7 +32,7 @@ def test_list_threads_returns_200_with_threads(client):
 def test_list_threads_has_expected_fields(client):
     """AC-2: each thread has the required fields."""
     r = client.get(COMMENTS_URL, params={"path": "README.md"})
-    t = r.json()[0]
+    t = r.json()["threads"][0]
     for field in (
         "id",
         "path",
@@ -51,7 +53,7 @@ def test_list_threads_has_expected_fields(client):
 def test_list_threads_file_level_first(client):
     """AC-2: file-level threads come before line threads in the response."""
     r = client.get(COMMENTS_URL, params={"path": "README.md"})
-    threads = r.json()
+    threads = r.json()["threads"]
     types = [t["subject_type"] for t in threads]
     file_indices = [i for i, tp in enumerate(types) if tp == "file"]
     line_indices = [i for i, tp in enumerate(types) if tp == "line"]
@@ -62,7 +64,7 @@ def test_list_threads_file_level_first(client):
 def test_list_threads_outdated_last(client):
     """AC-2: outdated threads appear after active line threads."""
     r = client.get(COMMENTS_URL, params={"path": "README.md"})
-    threads = r.json()
+    threads = r.json()["threads"]
     non_outdated_line = [i for i, t in enumerate(threads) if not t["outdated"] and t["subject_type"] == "line"]
     outdated = [i for i, t in enumerate(threads) if t["outdated"]]
     if non_outdated_line and outdated:
@@ -72,7 +74,7 @@ def test_list_threads_outdated_last(client):
 def test_list_threads_reply_attached_to_root(client):
     """AC-2: a root thread with a reply has replies list populated."""
     r = client.get(COMMENTS_URL, params={"path": "README.md"})
-    threads = r.json()
+    threads = r.json()["threads"]
     with_replies = [t for t in threads if len(t["replies"]) > 0]
     assert len(with_replies) >= 1
     reply = with_replies[0]["replies"][0]
@@ -84,7 +86,7 @@ def test_list_threads_path_filter_excludes_other_files(client):
     """AC-2: ?path= filters to only threads for that file."""
     r = client.get(COMMENTS_URL, params={"path": "docs/guide.md"})
     assert r.status_code == 200
-    threads = r.json()
+    threads = r.json()["threads"]
     assert all(t["path"] == "docs/guide.md" for t in threads)
 
 
@@ -92,7 +94,7 @@ def test_list_threads_no_threads_for_empty_path(client):
     """AC-2: returns empty list for a file with no comments."""
     r = client.get(COMMENTS_URL, params={"path": "docs/setup.markdown"})
     assert r.status_code == 200
-    assert r.json() == []
+    assert r.json()["threads"] == []
 
 
 def test_list_threads_missing_path_param_is_422(client):
@@ -104,7 +106,7 @@ def test_list_threads_missing_path_param_is_422(client):
 def test_list_threads_outdated_has_original_line(client):
     """AC-2: outdated thread has original_line set."""
     r = client.get(COMMENTS_URL, params={"path": "README.md"})
-    threads = r.json()
+    threads = r.json()["threads"]
     outdated = [t for t in threads if t["outdated"]]
     assert len(outdated) >= 1
     assert outdated[0]["original_line"] is not None
@@ -114,7 +116,7 @@ def test_list_threads_outdated_has_original_line(client):
 def test_list_threads_is_own_field_present(client):
     """AC-2: is_own field is a boolean on every thread."""
     r = client.get(COMMENTS_URL, params={"path": "README.md"})
-    for t in r.json():
+    for t in r.json()["threads"]:
         assert isinstance(t["is_own"], bool)
 
 
@@ -155,6 +157,25 @@ def _comment_resp(id: int, login: str = "alice", line: int = 3, reply_to=None):
     }
 
 
+def _graphql_empty() -> httpx.Response:
+    """Empty GraphQL response for list_thread_status (no threads)."""
+    return httpx.Response(
+        200,
+        json={
+            "data": {
+                "repository": {
+                    "pullRequest": {
+                        "reviewThreads": {
+                            "pageInfo": {"hasNextPage": False, "endCursor": None},
+                            "nodes": [],
+                        }
+                    }
+                }
+            }
+        },
+    )
+
+
 def test_github_is_own_uses_get_user(github_client):
     """AC-2: is_own is determined by comparing comment.author to GET /user login."""
     client = github_client(
@@ -167,12 +188,13 @@ def test_github_is_own_uses_get_user(github_client):
                     _comment_resp(2, login="alice", line=5),
                 ],
             ),
-            httpx.Response(200, json=[]),  # second page
+            # list_comments breaks after 1 page (< 100 items); next is the GraphQL call
+            _graphql_empty(),  # POST /graphql (list_thread_status)
         ]
     )
     r = client.get("/api/prs/o/r/1/comments", params={"path": "doc.md"})
     assert r.status_code == 200
-    by_id = {t["id"]: t for t in r.json()}
+    by_id = {t["id"]: t for t in r.json()["threads"]}
     assert by_id[1]["is_own"] is True
     assert by_id[2]["is_own"] is False
 
@@ -185,7 +207,8 @@ def test_github_get_user_recorded_in_observability(github_client):
         [
             httpx.Response(200, json={"login": "reviewer"}),
             httpx.Response(200, json=[_comment_resp(1)]),
-            httpx.Response(200, json=[]),
+            # list_comments breaks after 1 page (< 100 items); next is the GraphQL call
+            _graphql_empty(),  # POST /graphql (list_thread_status)
         ]
     )
     client.get("/api/prs/o/r/1/comments", params={"path": "doc.md"})
