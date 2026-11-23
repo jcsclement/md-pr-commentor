@@ -149,6 +149,8 @@ try {
             Pop-Location
             if ($other.Count) { $ok = $false; Write-Report "Plan mode changed other files: $($other -join '; ')" }
         }
+        # An iteration that ends without its summary did not finish its item (e.g. ran out of turns): discard it.
+        if ($ok -and $Mode -eq "build" -and -not (Test-Path $summaryFile)) { $ok = $false; Write-Report "Incomplete: no ralph/.iteration-summary written" }
         if ($ok -and $Mode -eq "build") { $ok = Invoke-Checks $wt; Write-Report "Fast checks: $(if ($ok) { 'green' } else { 'RED' })" }
 
         Push-Location $wt
