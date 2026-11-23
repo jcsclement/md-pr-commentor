@@ -151,6 +151,32 @@
         "title": "CommentBodyIn",
         "type": "object"
       },
+      "CommentEditIn": {
+        "properties": {
+          "body": {
+            "description": "The reply or the new comment text",
+            "maxLength": 65000,
+            "title": "Body",
+            "type": "string"
+          },
+          "range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WordRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Word range to re-attach to the edited comment (WO-009)"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "CommentEditIn",
+        "type": "object"
+      },
       "CommentIn": {
         "properties": {
           "body": {
@@ -158,6 +184,19 @@
             "maxLength": 65000,
             "title": "Body",
             "type": "string"
+          },
+          "end_col": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last selected column (1-based, exclusive)",
+            "title": "End Col"
           },
           "end_line": {
             "description": "Last selected source line (inclusive)",
@@ -192,6 +231,19 @@
             "maxLength": 10000,
             "title": "Quote",
             "type": "string"
+          },
+          "start_col": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First selected column (1-based Unicode code points)",
+            "title": "Start Col"
           },
           "start_line": {
             "description": "First selected source line (1-based)",
@@ -486,6 +538,16 @@
             "title": "Is Own",
             "type": "boolean"
           },
+          "range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WordRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "updated_at": {
             "title": "Updated At",
             "type": "string"
@@ -563,6 +625,16 @@
           "path": {
             "title": "Path",
             "type": "string"
+          },
+          "range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WordRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "replies": {
             "items": {
@@ -725,6 +797,44 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WordRange": {
+        "properties": {
+          "end": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "End",
+            "type": "array"
+          },
+          "start": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Start",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "WordRange",
         "type": "object"
       }
     }
@@ -1110,7 +1220,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CommentBodyIn"
+                "$ref": "#/components/schemas/CommentEditIn"
               }
             }
           },

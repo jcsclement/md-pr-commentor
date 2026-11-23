@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-009 |
-| **Status** | approved |
+| **Status** | in-production |
 | **Branch** | — |
 | **PR** | — |
 | **Priority** | P1 |
@@ -48,9 +48,9 @@ Verified 2026-11-23 on `main` (`4adc2ab`):
 
 | Id | Criterion | How it is checked | Done |
 |---|---|---|---|
-| AC-1 | `POST .../comments` accepts optional `start_col` / `end_col` (with `start_line` / `end_line`); the backend appends exactly one valid marker to the body sent to GitHub; invalid columns (< 1, end before start on one line) are 422 | unit `tests/unit/test_word_marker.py` + integration `tests/integration/test_word_comments_api.py` (fake and `github_client`: exact body sent) | |
-| AC-2 | `GET .../comments?path=` returns each thread (and reply) with `body` **without** the marker and `range: {start: [L, C], end: [L, C]} \| null`; malformed or foreign markers are ignored (range `null`), never echoed as HTML | unit (parse: valid, malformed JSON, wrong version, extra keys, marker inside a code block of the text) + integration | |
-| AC-3 | `PATCH .../comments/{id}` accepts an optional `range` and re-appends the marker, so an edit keeps the word highlight | integration | |
+| AC-1 | `POST .../comments` accepts optional `start_col` / `end_col` (with `start_line` / `end_line`); the backend appends exactly one valid marker to the body sent to GitHub; invalid columns (< 1, end before start on one line) are 422 | unit `tests/unit/test_word_marker.py` + integration `tests/integration/test_word_comments_api.py` (fake and `github_client`: exact body sent) | ✅ |
+| AC-2 | `GET .../comments?path=` returns each thread (and reply) with `body` **without** the marker and `range: {start: [L, C], end: [L, C]} \| null`; malformed or foreign markers are ignored (range `null`), never echoed as HTML | unit (parse: valid, malformed JSON, wrong version, extra keys, marker inside a code block of the text) + integration | ✅ |
+| AC-3 | `PATCH .../comments/{id}` accepts an optional `range` and re-appends the marker, so an edit keeps the word highlight | integration | ✅ |
 | AC-4 | Selecting part of a line maps to exact source (line, column) — snapped to whole words — for plain text, **bold**/*italic*, links, inline code, list items, table cells, code blocks, and selections spanning two lines and two blocks; a word repeated in the line maps to the selected occurrence | vitest `src/markdown/wordRange.test.ts` (jsdom) | |
 | AC-5 | The composer shows "line 12, columns 5–18" (or the multi-line form) and the selected words stay highlighted while typing (CSS highlight `mdprc-pending` holds exactly the selection); cleared on Comment / Cancel / Escape | vitest + e2e | |
 | AC-6 | A posted comment marks exactly its words (`mark.md-comment-mark[data-comment-id]` text equals the selection) and the rest of the line is unmarked; after a reload the same words are marked (range read back from GitHub / the fake) | e2e `e2e/word-comments.spec.ts` | |
