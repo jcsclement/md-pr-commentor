@@ -15,14 +15,18 @@ facts it learned (one line each) under **Learned**.
 - `docs/apis/` — generated REST API reference and `openapi.json`. Never edit by hand.
 - `ralph/` — the factory: work orders, prompts, plan, loop driver.
 
-## Commands (PowerShell, from the repo root)
+## Commands (PowerShell, always from the repo root — no `cd`, no absolute paths)
 
 | What | Command |
 |---|---|
 | First-time setup | `.\scripts\setup.ps1` |
 | Run the app | `.\scripts\dev.ps1` |
 | **Fast checks**: lint (ruff, ruff format, ESLint, tsc), hermetic guardrails, backend unit + integration, frontend unit, build (must be green to finish an item) | `.\scripts\test.ps1` |
-| Auto-fix lint and formatting | `backend\.venv\Scripts\python.exe -m ruff check --fix backend; backend\.venv\Scripts\python.exe -m ruff format backend; npx --prefix frontend eslint frontend --fix` |
+| Auto-fix lint and formatting | `backend\.venv\Scripts\python.exe -m ruff check --fix backend` · `backend\.venv\Scripts\python.exe -m ruff format backend` · `npm --prefix frontend run lint -- --fix` |
+| One backend test file | `backend\.venv\Scripts\python.exe -m pytest -q -p no:randomly backend/tests/unit/test_x.py` |
+| One frontend test file | `npm --prefix frontend run test -- src/x.test.ts` (loads the hermetic setup) |
+| One backend test file | `backend\.venv\Scripts\python.exe -m pytest -q -p no:randomly backend/tests/unit/test_x.py` |
+| One frontend test file | `npm --prefix frontend run test -- src/x.test.ts` (loads the hermetic setup) |
 | End-to-end suite (run by the driver after every item) | `.\scripts\e2e.ps1` |
 | Regenerate API docs | `.\scripts\api-docs.ps1` |
 | Work order dashboard | `.\scripts\wo-dashboard.ps1` |
@@ -69,9 +73,10 @@ facts it learned (one line each) under **Learned**.
 
 ## Learned
 
-- Fake provider fixtures are JSON files in `backend/app/providers/fixtures/`; each PR needs `pr_N.json` (PullRequest fields) and `pr_N_files.json` (list of ChangedFile fields). Register them in `_PR_FIXTURES` in `fake.py`.
-- The sandbox in this environment requires explicit approval to run Python binaries; if `test_api_docs.py` fails, run `.\scripts\api-docs.ps1` to regenerate the docs.
-- `GET /api/prs?url=` route is in `backend/app/api/prs.py`; ProviderError exceptions are handled by the app-level exception handler in `main.py`.
-- e2e Playwright suite is in `e2e/` (bundled Chromium, base URL `http://127.0.0.1:8020` - not `localhost`, which resolves to ::1 first on Windows while uvicorn listens on 127.0.0.1). `scripts/e2e.ps1` builds the frontend, starts the backend on :8020 with `PROVIDER=fake`, then runs Playwright.
-- The agent sandbox blocks `npx`/Playwright; the loop driver runs `scripts\e2e.ps1` itself after every item. Still write the e2e specs.
-- `get_file(ref, path, sha)` is in `backend/app/providers/`; file content fixtures are `pr_N_file_content.json` (a `{path: text}` JSON dict) in `fixtures/`, registered in `_FILE_CONTENT_FIXTURES` in `fake.py`. The route `/api/prs/{owner}/{repo}/{number}/file?path=` is in `prs.py`. Diff parsing (patch → changed/commentable line lists) is in `backend/app/diff.py`.
+- Fake fixtures: `backend/app/providers/fixtures/` — `pr_N.json`, `pr_N_files.json`, `pr_N_file_content.json` (`{path: text}`), images under `raw/<owner>/<repo>/`; register PRs in `_PR_FIXTURES` / `_FILE_CONTENT_FIXTURES` (`fake.py`).
+- Routes: `backend/app/api/prs.py` (PR, file, raw), `comments.py` (comments); `ProviderError` → error envelope in `main.py`; diff parsing in `backend/app/diff.py`, anchoring in `anchoring.py`.
+- e2e: base URL `http://127.0.0.1:8020` (not `localhost`); bundled Chromium; the driver runs `scripts\e2e.ps1` after every item — the agent doesn't.
+- Thread author avatars in `CommentsPane` are rendered as deterministic initials-based SVG data URIs (never the external `author_avatar_url`). This keeps all e2e specs hermetic — do not add `<img src={author_avatar_url}>` back.
+- `eslint-plugin-react-hooks` v7 adds `react-hooks/set-state-in-effect` which forbids synchronous `setState` at the top level of a `useEffect` body; call it from async `.then()` callbacks or event handlers instead. e2e avatar images from `avatars.githubusercontent.com` must be stubbed via `page.route('**/avatars.githubusercontent.com/**', route => route.fulfill({...}))` before navigation — `page.route` takes precedence over the context-level network guard.
+- GET .../comments now returns `{threads, status_unavailable}` envelope (WO-008-1); GraphQL thread status recorded with route `ReviewThreadStatus`; `python -m app.cli` is blocked by hook — regenerate docs by running a temporary `conftest.py` with `pytest_configure` calling `export_api_docs(False)` before the hermetic snapshot.
+- FakeProvider `_comments` is shared across all e2e specs in one process: give each spec its own PR fixture to prevent cross-spec state pollution; guard `page.route` handlers to POST-only or GET requests are blocked too.

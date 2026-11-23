@@ -1,0 +1,97 @@
+[
+  {
+    "id": 301,
+    "in_reply_to_id": null,
+    "user": {
+      "login": "fake-reviewer",
+      "avatar_url": ""
+    },
+    "body": "My own note on the intro.",
+    "created_at": "2026-11-21T10:00:00Z",
+    "updated_at": "2026-11-21T10:00:00Z",
+    "html_url": "https://github.com/octo/handbook/pull/12#discussion_r301",
+    "path": "README.md",
+    "subject_type": "line",
+    "start_line": null,
+    "line": 3,
+    "original_line": 3,
+    "position": 3,
+    "original_position": 3
+  },
+  {
+    "id": 302,
+    "in_reply_to_id": 301,
+    "user": {
+      "login": "alice",
+      "avatar_url": ""
+    },
+    "body": "Alice agrees.",
+    "created_at": "2026-11-21T10:00:00Z",
+    "updated_at": "2026-11-21T10:00:00Z",
+    "html_url": "https://github.com/octo/handbook/pull/12#discussion_r302",
+    "path": "README.md",
+    "subject_type": "line",
+    "start_line": null,
+    "line": 3,
+    "original_line": 3,
+    "position": 3,
+    "original_position": 3
+  },
+  {
+    "id": 303,
+    "in_reply_to_id": null,
+    "user": {
+      "login": "alice",
+      "avatar_url": ""
+    },
+    "body": "Alice's separate thread.",
+    "created_at": "2026-11-21T10:00:00Z",
+    "updated_at": "2026-11-21T10:00:00Z",
+    "html_url": "https://github.com/octo/handbook/pull/12#discussion_r303",
+    "path": "README.md",
+    "subject_type": "line",
+    "start_line": null,
+    "line": 5,
+    "original_line": 5,
+    "position": 5,
+    "original_position": 5
+  },
+  {
+    "id": 304,
+    "in_reply_to_id": 303,
+    "user": {
+      "login": "fake-reviewer",
+      "avatar_url": ""
+    },
+    "body": "My own reply to Alice.",
+    "created_at": "2026-11-21T10:00:00Z",
+    "updated_at": "2026-11-21T10:00:00Z",
+    "html_url": "https://github.com/octo/handbook/pull/12#discussion_r304",
+    "path": "README.md",
+    "subject_type": "line",
+    "start_line": null,
+    "line": 5,
+    "original_line": 5,
+    "position": 5,
+    "original_position": 5
+  },
+  {
+    "id": 305,
+    "in_reply_to_id": null,
+    "user": {
+      "login": "fake-reviewer",
+      "avatar_url": ""
+    },
+    "body": "A thread of mine to delete.",
+    "created_at": "2026-11-21T10:00:00Z",
+    "updated_at": "2026-11-21T10:00:00Z",
+    "html_url": "https://github.com/octo/handbook/pull/12#discussion_r305",
+    "path": "README.md",
+    "subject_type": "line",
+    "start_line": null,
+    "line": 1,
+    "original_line": 1,
+    "position": 1,
+    "original_position": 1
+  }
+]

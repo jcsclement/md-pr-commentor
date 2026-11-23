@@ -8,6 +8,7 @@ WO-001 defines the shape; the methods are filled in by the feature work orders:
 | ``get_file``, ``get_raw`` | WO-003, WO-004 |
 | ``create_comment`` | WO-005 |
 | ``list_comments`` | WO-006 |
+| ``list_thread_status`` | WO-008 |
 | ``reply``, ``update_comment``, ``delete_comment`` | WO-007 |
 
 Each work order adds the data classes it needs to this module.
@@ -83,6 +84,37 @@ class ReviewComment:
     subject_type: str  # "line" | "file"
 
 
+@dataclass(frozen=True)
+class CommentReply:
+    id: int
+    author: str
+    author_avatar_url: str
+    body: str
+    created_at: str
+    updated_at: str
+    html_url: str
+    is_own: bool
+
+
+@dataclass
+class CommentThread:
+    id: int
+    path: str
+    subject_type: str  # "line" | "file"
+    start_line: int | None  # current position start (None when outdated)
+    line: int | None  # current position end (None when outdated)
+    original_line: int | None  # original end position (set for outdated threads)
+    outdated: bool
+    author: str
+    author_avatar_url: str
+    body: str
+    created_at: str
+    updated_at: str
+    html_url: str
+    is_own: bool
+    replies: list[CommentReply]
+
+
 class CodeHostProvider(ABC):
     #: short provider name, used in observability records ("github", "fake", ...)
     name: str
@@ -115,3 +147,41 @@ class CodeHostProvider(ABC):
         self, ref: PullRequestRef, path: str, head_sha: str, anchor: CommentAnchor, body: str
     ) -> ReviewComment:
         """Post a review comment on the PR at head_sha (WO-005)."""
+
+    @abstractmethod
+    def list_comments(self, ref: PullRequestRef) -> list[CommentThread]:
+        """Return all review comment threads on the PR across all files (WO-006)."""
+
+    @abstractmethod
+    def list_thread_status(self, ref: PullRequestRef) -> list[ThreadStatus]:
+        """Return thread status for all review threads via GraphQL (WO-008)."""
+
+
+@dataclass(frozen=True)
+class ThreadStatus:
+    """GraphQL-sourced status for a single review thread (WO-008)."""
+
+    root_comment_id: int
+    path: str
+    resolved: bool
+    outdated: bool
+    replies: int
+    last_activity: str | None  # ISO-8601 datetime of the latest comment's updatedAt
+
+    # ---- WO-007: reply, edit, delete ------------------------------------------------------------------------------
+
+    @abstractmethod
+    def is_own_comment(self, ref: PullRequestRef, comment_id: int) -> bool:
+        """Whether the token's user wrote this review comment. 404 'comment_not_found' if it doesn't exist."""
+
+    @abstractmethod
+    def reply(self, ref: PullRequestRef, comment_id: int, body: str) -> CommentReply:
+        """Reply in the thread whose root comment is comment_id."""
+
+    @abstractmethod
+    def update_comment(self, ref: PullRequestRef, comment_id: int, body: str) -> CommentReply:
+        """Replace the body of a review comment."""
+
+    @abstractmethod
+    def delete_comment(self, ref: PullRequestRef, comment_id: int) -> None:
+        """Delete a review comment (its replies stay, as on GitHub)."""

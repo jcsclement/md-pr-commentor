@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-007 |
-| **Status** | approved |
-| **Branch** | — |
-| **PR** | — |
+| **Status** | in-review |
+| **Branch** | `ralph/20261122-wo006-008-007` |
+| **PR** | Giftlin2026/md-pr-commenter#5 |
 | **Priority** | P2 |
 | **Size** | S |
 | **Source** | Setup session design question, 2026-11-22 (product owner chose: reply to threads; edit/delete own comments) |
@@ -37,12 +37,12 @@ After WO-006: threads are listed read-only.
 
 | Id | Criterion | How it is checked | Done |
 |---|---|---|---|
-| AC-1 | Provider `reply`, `update_comment`, `delete_comment` for GitHub (request shapes checked on a stubbed transport) and fake | provider tests | |
-| AC-2 | `POST …/comments/{id}/replies`, `PATCH …/comments/{id}`, `DELETE …/comments/{id}` endpoints; empty bodies 422; edit/delete of another user's comment 403 `not_own_comment` with no GitHub call | API tests (+ observability assert: no outbound record on the 403) | |
-| AC-3 | UI: Reply box under each thread; Edit / Delete on own comments only; delete asks for confirmation; failures keep the text and show the error | e2e | |
-| AC-4 | After each action the right pane shows the new state without a full reload | e2e | |
-| AC-5 | Fast checks and e2e green; API docs regenerated | standard checks | |
-| AC-6 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) |  |
+| AC-1 | Provider `reply`, `update_comment`, `delete_comment` for GitHub (request shapes checked on a stubbed transport) and fake | provider tests | ✅ |
+| AC-2 | `POST …/comments/{id}/replies`, `PATCH …/comments/{id}`, `DELETE …/comments/{id}` endpoints; empty bodies 422; edit/delete of another user's comment 403 `not_own_comment` with no GitHub call | API tests (+ observability assert: no outbound record on the 403) | ✅ |
+| AC-3 | UI: Reply box under each thread; Edit / Delete on own comments only; delete asks for confirmation; failures keep the text and show the error | e2e | ✅ |
+| AC-4 | After each action the right pane shows the new state without a full reload | e2e | ✅ |
+| AC-5 | Fast checks and e2e green; API docs regenerated | standard checks | ✅ |
+| AC-6 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) | ✅ |
 
 ## 5. Plan items for the Ralph loop
 

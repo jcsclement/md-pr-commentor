@@ -1,0 +1,6 @@
+[
+  {"root_comment_id": 1, "path": "README.md", "resolved": false, "outdated": false, "replies": 1, "last_activity": "2026-11-20T09:30:00Z"},
+  {"root_comment_id": 3, "path": "README.md", "resolved": true, "outdated": false, "replies": 0, "last_activity": "2026-11-20T10:00:00Z"},
+  {"root_comment_id": 4, "path": "README.md", "resolved": false, "outdated": false, "replies": 0, "last_activity": "2026-11-20T11:00:00Z"},
+  {"root_comment_id": 5, "path": "README.md", "resolved": false, "outdated": true, "replies": 0, "last_activity": "2026-11-19T08:00:00Z"}
+]

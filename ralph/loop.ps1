@@ -28,12 +28,23 @@ $protected = @(
 # Work order header rows the agent must never change (Status may move approved -> in-production).
 $protectedWoRows = '^[-+]\| \*\*(Id|Priority|Size|Source|Stage|Approved by / on)\*\* \|'
 
+# The command forms below are the ones PROMPT_build.md tells the agent to use (repo root, no cd / absolute paths).
+# A refused call costs a whole turn of context, so the two lists must stay in step.
 $allowedTools = @(
     "Read", "Edit", "Write", "Glob", "Grep",
-    "Bash(./scripts/*)", "Bash(npm *)", "Bash(npx playwright *)", "Bash(backend/.venv/Scripts/python.exe *)",
-    "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)", "Bash(git apply ralph/runs/*)",
-    "PowerShell(.\scripts\*)", "PowerShell(npm *)", "PowerShell(npx playwright *)",
-    "PowerShell(git status*)", "PowerShell(git diff*)", "PowerShell(git log*)", "PowerShell(git apply ralph/runs/*)"
+    "PowerShell(.\scripts\test.ps1*)", "PowerShell(.\scripts\api-docs.ps1*)",
+    "PowerShell(backend\.venv\Scripts\python.exe -m pytest *)", "PowerShell(backend\.venv\Scripts\python.exe -m ruff *)",
+    "PowerShell(npm --prefix frontend run *)", "PowerShell(npm --prefix frontend install *)",
+    "PowerShell(git status*)", "PowerShell(git diff*)", "PowerShell(git log*)", "PowerShell(git apply ralph/runs/*)",
+    "Bash(./scripts/*)", "Bash(backend/.venv/Scripts/python.exe -m pytest *)", "Bash(backend/.venv/Scripts/python.exe -m ruff *)",
+    "Bash(npm --prefix frontend run *)", "Bash(npm --prefix frontend install *)",
+    "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)", "Bash(git apply ralph/runs/*)"
+) -join ","
+# Tools the loop never needs, and large files that only burn context.
+$disallowedTools = @(
+    "Skill", "WebFetch", "WebSearch", "Agent", "NotebookEdit",
+    "Read(**/package-lock.json)", "Read(./docs/apis/openapi.json)", "Read(./frontend/dist/**)",
+    "Read(./e2e/test-results/**)", "Read(./e2e/playwright-report/**)", "Read(./ralph/runs/*.json)"
 ) -join ","
 
 function Write-Report([string]$line) {
@@ -115,7 +126,7 @@ if ($DryRun) {
     $open = Get-OpenItems $planNow
     Write-Host "Run $RunId - mode $Mode - worktree $wt - branch $branch"
     Write-Host ("Next item: " + $(if ($Mode -eq "plan") { "(planning pass)" } elseif ($open.Count) { $open[0] } else { "none - queue empty" }))
-    Write-Host "Command: claude -p <ralph/PROMPT_$Mode.md> --permission-mode acceptEdits --allowedTools `"$allowedTools`" --output-format json"
+    Write-Host "Command: claude -p <ralph/PROMPT_$Mode.md> --permission-mode acceptEdits --allowedTools `"$allowedTools`" --disallowedTools `"$disallowedTools`" --output-format json"
     $e2eNote = if ($Mode -eq "build") { "; source changes need test changes; scripts\e2e.ps1 after every item" } else { "" }
     Write-Host ("Checks after the iteration: scripts\test.ps1" + $e2eNote)
     exit 0
@@ -152,7 +163,7 @@ try {
         Push-Location $wt
         try {
             $out = Join-Path $runsDir "$RunId-iter$i.json"
-            claude -p $prompt --permission-mode acceptEdits --allowedTools $allowedTools --output-format json > $out
+            claude -p $prompt --permission-mode acceptEdits --allowedTools $allowedTools --disallowedTools $disallowedTools --output-format json > $out
             $agentExit = $LASTEXITCODE
         } finally { Pop-Location }
 

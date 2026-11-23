@@ -1,10 +1,11 @@
-"""Post a review comment on a selection in a Markdown file — POST /api/prs/{owner}/{repo}/{number}/comments (WO-005)."""
+"""Review comment endpoints: POST (create) and GET (list threads) — WO-005, WO-006, WO-008."""
 
 from __future__ import annotations
 
 from typing import Literal
 
 from fastapi import APIRouter
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.anchoring import compose_body, compute_anchor
@@ -56,6 +57,48 @@ class CommentOut(BaseModel):
     kind: Literal["text", "image"]
 
 
+class ReplyOut(BaseModel):
+    id: int
+    author: str
+    author_avatar_url: str
+    body: str
+    created_at: str
+    updated_at: str
+    html_url: str
+    is_own: bool
+
+
+class ThreadStatusOut(BaseModel):
+    resolved: bool
+    outdated: bool
+    replies: int
+    last_activity: str | None
+
+
+class ThreadOut(BaseModel):
+    id: int
+    path: str
+    subject_type: Literal["line", "file"]
+    start_line: int | None
+    line: int | None
+    original_line: int | None
+    outdated: bool
+    author: str
+    author_avatar_url: str
+    body: str
+    created_at: str
+    updated_at: str
+    html_url: str
+    is_own: bool
+    replies: list[ReplyOut]
+    status: ThreadStatusOut | None = None
+
+
+class ThreadsResponse(BaseModel):
+    threads: list[ThreadOut]
+    status_unavailable: str | None = None
+
+
 @router.post(
     "/prs/{owner}/{repo}/{number}/comments",
     response_model=CommentOut,
@@ -96,3 +139,146 @@ def create_comment(owner: str, repo: str, number: int, comment: CommentIn) -> Co
         quote=comment.quote,
         kind=comment.kind,
     )
+
+
+def _thread_sort_key(t: ThreadOut) -> tuple:
+    """file-level first (0), then active line threads (1), outdated last (2); within group sort by line."""
+    if t.subject_type == "file":
+        priority = 0
+    elif t.outdated:
+        priority = 2
+    else:
+        priority = 1
+    line = t.line if t.line is not None else (t.original_line or 0)
+    return (priority, line)
+
+
+@router.get(
+    "/prs/{owner}/{repo}/{number}/comments",
+    response_model=ThreadsResponse,
+    summary="List existing review comment threads on a Markdown file (WO-006 AC-2, WO-008 AC-2)",
+)
+def list_comment_threads(owner: str, repo: str, number: int, path: str) -> ThreadsResponse:
+    provider = get_provider()
+    ref = PullRequestRef(owner=owner, repo=repo, number=number)
+    all_threads = provider.list_comments(ref)
+
+    # Fetch GraphQL thread status; degrade gracefully on failure (AC-2 WO-008).
+    status_unavailable: str | None = None
+    status_map: dict[int, ThreadStatusOut] = {}
+    try:
+        for s in provider.list_thread_status(ref):
+            status_map[s.root_comment_id] = ThreadStatusOut(
+                resolved=s.resolved,
+                outdated=s.outdated,
+                replies=s.replies,
+                last_activity=s.last_activity,
+            )
+    except ProviderError as exc:
+        status_unavailable = exc.code
+
+    threads = [
+        ThreadOut(
+            id=t.id,
+            path=t.path,
+            subject_type="file" if t.subject_type == "file" else "line",
+            start_line=t.start_line,
+            line=t.line,
+            original_line=t.original_line,
+            outdated=t.outdated,
+            author=t.author,
+            author_avatar_url=t.author_avatar_url,
+            body=t.body,
+            created_at=t.created_at,
+            updated_at=t.updated_at,
+            html_url=t.html_url,
+            is_own=t.is_own,
+            replies=[
+                ReplyOut(
+                    id=r.id,
+                    author=r.author,
+                    author_avatar_url=r.author_avatar_url,
+                    body=r.body,
+                    created_at=r.created_at,
+                    updated_at=r.updated_at,
+                    html_url=r.html_url,
+                    is_own=r.is_own,
+                )
+                for r in t.replies
+            ],
+            status=status_map.get(t.id),
+        )
+        for t in all_threads
+        if t.path == path
+    ]
+    threads.sort(key=_thread_sort_key)
+    return ThreadsResponse(threads=threads, status_unavailable=status_unavailable)
+
+
+# ---- WO-007: reply, edit, delete -------------------------------------------------------------------------------------
+
+
+class CommentBodyIn(BaseModel):
+    body: str = Field(max_length=65_000, description="The reply or the new comment text")
+
+    @field_validator("body")
+    @classmethod
+    def body_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Write a comment first.")
+        return v
+
+
+def _reply_out(r) -> ReplyOut:
+    return ReplyOut(
+        id=r.id,
+        author=r.author,
+        author_avatar_url=r.author_avatar_url,
+        body=r.body,
+        created_at=r.created_at,
+        updated_at=r.updated_at,
+        html_url=r.html_url,
+        is_own=r.is_own,
+    )
+
+
+def _require_own(provider, ref: PullRequestRef, comment_id: int) -> None:
+    if not provider.is_own_comment(ref, comment_id):
+        raise ProviderError(403, "not_own_comment", "You can only edit or delete your own comments.")
+
+
+@router.post(
+    "/prs/{owner}/{repo}/{number}/comments/{comment_id}/replies",
+    response_model=ReplyOut,
+    status_code=201,
+    summary="Reply in a review thread (comment_id = the thread's root comment) (WO-007)",
+)
+def reply_to_thread(owner: str, repo: str, number: int, comment_id: int, reply: CommentBodyIn) -> ReplyOut:
+    ref = PullRequestRef(owner=owner, repo=repo, number=number)
+    return _reply_out(get_provider().reply(ref, comment_id, reply.body))
+
+
+@router.patch(
+    "/prs/{owner}/{repo}/{number}/comments/{comment_id}",
+    response_model=ReplyOut,
+    summary="Edit your own review comment; 403 not_own_comment for anyone else's, without calling GitHub (WO-007)",
+)
+def edit_comment(owner: str, repo: str, number: int, comment_id: int, change: CommentBodyIn) -> ReplyOut:
+    provider = get_provider()
+    ref = PullRequestRef(owner=owner, repo=repo, number=number)
+    _require_own(provider, ref, comment_id)
+    return _reply_out(provider.update_comment(ref, comment_id, change.body))
+
+
+@router.delete(
+    "/prs/{owner}/{repo}/{number}/comments/{comment_id}",
+    status_code=204,
+    response_class=Response,
+    summary="Delete your own review comment; its replies stay, as on GitHub (WO-007)",
+)
+def delete_comment(owner: str, repo: str, number: int, comment_id: int) -> Response:
+    provider = get_provider()
+    ref = PullRequestRef(owner=owner, repo=repo, number=number)
+    _require_own(provider, ref, comment_id)
+    provider.delete_comment(ref, comment_id)
+    return Response(status_code=204)

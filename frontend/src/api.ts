@@ -13,6 +13,7 @@ export interface ChangedFileOut {
   status: string;
   additions: number;
   deletions: number;
+  comment_count: number;
 }
 
 export interface PrOut {
@@ -64,6 +65,48 @@ export interface CommentOut {
   kind: "text" | "image";
 }
 
+export interface ReplyOut {
+  id: number;
+  author: string;
+  author_avatar_url: string;
+  body: string;
+  created_at: string;
+  updated_at: string;
+  html_url: string;
+  is_own: boolean;
+}
+
+export interface ThreadStatusOut {
+  resolved: boolean;
+  outdated: boolean;
+  replies: number;
+  last_activity: string | null;
+}
+
+export interface ThreadOut {
+  id: number;
+  path: string;
+  subject_type: "line" | "file";
+  start_line: number | null;
+  line: number | null;
+  original_line: number | null;
+  outdated: boolean;
+  author: string;
+  author_avatar_url: string;
+  body: string;
+  created_at: string;
+  updated_at: string;
+  html_url: string;
+  is_own: boolean;
+  replies: ReplyOut[];
+  status?: ThreadStatusOut | null;
+}
+
+export interface ThreadsResponse {
+  threads: ThreadOut[];
+  status_unavailable: string | null;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -102,5 +145,23 @@ export const api = {
   getFile: (owner: string, repo: string, number: number, path: string) =>
     request<FileOut>(
       `/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/file?path=${encodeURIComponent(path)}`,
+    ),
+  replyToThread: (owner: string, repo: string, number: number, threadId: number, body: string) =>
+    request<ReplyOut>(
+      `/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments/${threadId}/replies`,
+      { method: "POST", body: JSON.stringify({ body }) },
+    ),
+  editComment: (owner: string, repo: string, number: number, commentId: number, body: string) =>
+    request<ReplyOut>(`/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments/${commentId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ body }),
+    }),
+  deleteComment: (owner: string, repo: string, number: number, commentId: number) =>
+    request<void>(`/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments/${commentId}`, {
+      method: "DELETE",
+    }),
+  getThreads: (owner: string, repo: string, number: number, path: string) =>
+    request<ThreadsResponse>(
+      `/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments?path=${encodeURIComponent(path)}`,
     ),
 };
