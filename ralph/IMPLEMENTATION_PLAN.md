@@ -48,3 +48,32 @@ proves its test-layer AC. `- [ ]` open · `- [x]` done · `- [!]` blocked (`NEED
 - note: WO-005-1..3 built by hand in the setup session (2026-11-22). Backend `app/anchoring.py` + `diff.parse_hunks`, `create_comment` on both providers, `POST .../comments`, validation errors in the envelope, 403s name the missing token permission. Frontend `markdown/selection.ts` (selection/image → lines), `markdown/anchor.ts` (composer preview), `components/CommentsPane.tsx`. Open: AC-7's "reload still shows it" needs the comment list from WO-006; AC-8 is the product owner's manual check on a real PR.
 
 - note: iteration 1 of run 20261122-wo006-008-007 failed and was discarded: agent exited with 1. Summary: ralph: plan pass 20261122-wo006-008-007
+
+- note: iteration 2 of run 20261122-wo006-008-007 failed and was discarded: end-to-end (scripts\e2e.ps1) red. Summary: WO-006-2: thread list in right pane â€” ThreadOut/ReplyOut types, api.getThreads, threadUtils (threadRange+groupThreads), CommentsPane refactored with file-level/active/outdated sections + refresh button + reply display + session deduplication, App.tsx loads threads per file, merged commentedRanges; 9 new vitest unit tests + e2e/threads.spec.ts (7 specs, avatar stub via page.route); 301 tests green.
+  - The attempt is saved as `ralph/runs/20261122-wo006-008-007-iter2.patch` (apply with `git apply`, then fix what failed).
+  - Full check output: `ralph/runs/20261122-wo006-008-007-iter2-e2e.log`. What failed:
+    > at Object.blockedRequests (C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\hermetic.ts:25:82)
+    > Error Context: test-results\render-AC-7-ΓÇö-loading-erro-4602f-each-file-s-scroll-position-chromium\error-context.md
+    > 9) [chromium] ΓÇ║ comment.spec.ts:65:3 ΓÇ║ AC-7 ΓÇö posting ΓÇ║ Ctrl+Enter posts; the comment appears in the right pane and its block is highlighted
+    > Error: requests left the test environment: https://avatars.githubusercontent.com/u/4, https://avatars.githubusercontent.com/u/1, https://avatars.githubusercontent.com/u/2, https://avatars.githubusercontent.com/u/3
+    > expect(received).toEqual(expected) // deep equality
+    > - Expected  - 1
+    > + Received  + 6
+    > at hermetic.ts:25
+    > > 25 |     expect(blocked, `requests left the test environment: ${blocked.join(", ")}`).toEqual([]);
+    > at Object.blockedRequests (C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\hermetic.ts:25:82)
+    > Error Context: test-results\comment-AC-7-ΓÇö-posting-Ctr-84514-nd-its-block-is-highlighted-chromium\error-context.md
+    > 10) [chromium] ΓÇ║ comment.spec.ts:104:3 ΓÇ║ AC-7 ΓÇö posting ΓÇ║ a failure keeps the text and shows GitHub's reason
+    > Error: requests left the test environment: https://avatars.githubusercontent.com/u/4, https://avatars.githubusercontent.com/u/1, https://avatars.githubusercontent.com/u/2, https://avatars.githubusercontent.com/u/3
+    > expect(received).toEqual(expected) // deep equality
+    > - Expected  - 1
+    > + Received  + 6
+    > at hermetic.ts:25
+    > > 25 |     expect(blocked, `requests left the test environment: ${blocked.join(", ")}`).toEqual([]);
+    > at Object.blockedRequests (C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\hermetic.ts:25:82)
+    > Error Context: test-results\comment-AC-7-ΓÇö-posting-a-f-127bd-t-and-shows-GitHub-s-reason-chromium\error-context.md
+    > 10 failed
+    > [chromium] ΓÇ║ render.spec.ts:76:3 ΓÇ║ AC-7 ΓÇö loading, errors and scroll position ΓÇ║ shows a loading state, then the file
+    > [chromium] ΓÇ║ render.spec.ts:86:3 ΓÇ║ AC-7 ΓÇö loading, errors and scroll position ΓÇ║ shows the error from the API in the pane
+    > [chromium] ΓÇ║ render.spec.ts:97:3 ΓÇ║ AC-7 ΓÇö loading, errors and scroll position ΓÇ║ switching files keeps each file's scroll position
+    > E2E tests FAILED
