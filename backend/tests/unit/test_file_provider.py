@@ -1,4 +1,5 @@
 """Unit tests: get_file on GitHub (stubbed HTTP) and FakeProvider; 1 MB guard (WO-003, AC-1)."""
+
 from __future__ import annotations
 
 import httpx
@@ -23,6 +24,7 @@ def _stub_github(monkeypatch, responses) -> GitHubProvider:
 
 
 # --- FakeProvider ---
+
 
 class TestFakeProviderGetFile:
     def test_returns_readme_text(self):
@@ -68,6 +70,7 @@ class TestFakeProviderGetFile:
 
 
 # --- GitHubProvider ---
+
 
 class TestGitHubProviderGetFile:
     def test_returns_file_text(self, monkeypatch):

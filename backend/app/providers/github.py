@@ -8,7 +8,7 @@ import httpx
 
 from app.observability import record_call
 
-from .base import ChangedFile, CodeHostProvider, PullRequest, ProviderError, PullRequestRef
+from .base import ChangedFile, CodeHostProvider, ProviderError, PullRequest, PullRequestRef
 
 _PR_URL = re.compile(r"^https?://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)(?:[/?#].*)?$")
 
@@ -36,7 +36,9 @@ class GitHubProvider(CodeHostProvider):
     def parse_url(self, url: str) -> PullRequestRef:
         m = _PR_URL.match(url.strip())
         if not m:
-            raise ProviderError(422, "invalid_pr_url", "Not a GitHub pull request link (https://github.com/owner/repo/pull/123).")
+            raise ProviderError(
+                422, "invalid_pr_url", "Not a GitHub pull request link (https://github.com/owner/repo/pull/123)."
+            )
         return PullRequestRef(m.group(1), m.group(2), int(m.group(3)))
 
     def get_pull_request(self, ref: PullRequestRef) -> PullRequest:
@@ -66,20 +68,24 @@ class GitHubProvider(CodeHostProvider):
             try:
                 resp = self._request("GET", _ROUTE_FILES, path_params, params={"per_page": 100, "page": page})
             except httpx.RequestError as exc:
-                raise ProviderError(502, "github_unreachable", f"Could not reach GitHub: {type(exc).__name__}.") from exc
+                raise ProviderError(
+                    502, "github_unreachable", f"Could not reach GitHub: {type(exc).__name__}."
+                ) from exc
             self._raise_for_status(resp)
             page_files = resp.json()
             if not page_files:
                 break
             for f in page_files:
-                files.append(ChangedFile(
-                    path=f["filename"],
-                    previous_path=f.get("previous_filename"),
-                    status=f["status"],
-                    additions=f["additions"],
-                    deletions=f["deletions"],
-                    patch=f.get("patch"),
-                ))
+                files.append(
+                    ChangedFile(
+                        path=f["filename"],
+                        previous_path=f.get("previous_filename"),
+                        status=f["status"],
+                        additions=f["additions"],
+                        deletions=f["deletions"],
+                        patch=f.get("patch"),
+                    )
+                )
             if len(page_files) < 100:
                 break
             if len(files) >= 3000:
@@ -110,7 +116,9 @@ class GitHubProvider(CodeHostProvider):
         if resp.status_code == 200:
             return
         if resp.status_code == 401:
-            raise ProviderError(502, "github_auth_failed", "GitHub returned 401 Unauthorized — check your GITHUB_TOKEN.")
+            raise ProviderError(
+                502, "github_auth_failed", "GitHub returned 401 Unauthorized — check your GITHUB_TOKEN."
+            )
         if resp.status_code == 403:
             remaining = resp.headers.get("x-ratelimit-remaining", "1")
             if remaining == "0":

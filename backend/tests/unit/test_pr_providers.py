@@ -1,12 +1,14 @@
-"""Unit tests: PR providers (GitHub via stubbed httpx, fake fixtures) and GitHub error mapping (WO-002, AC-1, AC-3, AC-4)."""
+"""Unit tests: PR providers (GitHub via stubbed httpx, fake fixtures) and GitHub error mapping.
+
+WO-002, AC-1, AC-3, AC-4.
+"""
 
 from __future__ import annotations
 
 import httpx
 import pytest
 
-from app.observability import get_recorder
-from app.providers.base import ChangedFile, PullRequest, PullRequestRef, ProviderError
+from app.providers.base import ProviderError, PullRequestRef
 from app.providers.fake import FakeProvider
 from app.providers.github import GitHubProvider
 
@@ -24,10 +26,8 @@ _PR_PAYLOAD = {
 }
 
 _FILES_PAYLOAD = [
-    {"filename": "README.md", "status": "modified", "additions": 2, "deletions": 1,
-     "patch": "@@ -1 +1 @@\n-old\n+new"},
-    {"filename": "src/app.py", "status": "added", "additions": 10, "deletions": 0,
-     "patch": "@@ -0,0 +1,10 @@\n+code"},
+    {"filename": "README.md", "status": "modified", "additions": 2, "deletions": 1, "patch": "@@ -1 +1 @@\n-old\n+new"},
+    {"filename": "src/app.py", "status": "added", "additions": 10, "deletions": 0, "patch": "@@ -0,0 +1,10 @@\n+code"},
 ]
 
 
@@ -44,6 +44,7 @@ def _stub_github(monkeypatch, responses: list[httpx.Response]) -> GitHubProvider
 
 # ---- AC-1: both providers implement get_pull_request / list_changed_files ---
 
+
 class TestFakeProvider:
     def test_get_pull_request_pr7(self):
         pr = FakeProvider().get_pull_request(PullRequestRef("octo", "handbook", 7))
@@ -58,8 +59,12 @@ class TestFakeProvider:
         files, truncated = FakeProvider().list_changed_files(PullRequestRef("octo", "handbook", 7))
         paths = {f.path for f in files}
         assert paths == {
-            "README.md", "docs/guide.md", "docs/setup.markdown",
-            "docs/old.md", "src/app.py", "docs/images/flow.png",
+            "README.md",
+            "docs/guide.md",
+            "docs/setup.markdown",
+            "docs/old.md",
+            "src/app.py",
+            "docs/images/flow.png",
         }
         assert not truncated
 
@@ -118,14 +123,23 @@ class TestGitHubProviderMethods:
         assert not truncated
 
     def test_list_changed_files_rename_has_previous_path(self, monkeypatch):
-        payload = [{"filename": "new.md", "previous_filename": "old.md", "status": "renamed",
-                    "additions": 1, "deletions": 1, "patch": "@@ .."}]
+        payload = [
+            {
+                "filename": "new.md",
+                "previous_filename": "old.md",
+                "status": "renamed",
+                "additions": 1,
+                "deletions": 1,
+                "patch": "@@ ..",
+            }
+        ]
         gh = _stub_github(monkeypatch, [httpx.Response(200, json=payload)])
         files, _ = gh.list_changed_files(PullRequestRef("o", "r", 1))
         assert files[0].previous_path == "old.md"
 
 
 # ---- AC-3: GitHub error mapping ---------------------------------------------
+
 
 def test_github_404_maps_to_pr_not_found(monkeypatch):
     gh = _stub_github(monkeypatch, [httpx.Response(404, json={"message": "Not Found"})])
@@ -143,9 +157,12 @@ def test_github_401_maps_to_auth_failed(monkeypatch):
 
 def test_github_403_rate_limit_maps_to_429(monkeypatch):
     headers = {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1700000000"}
-    gh = _stub_github(monkeypatch, [
-        httpx.Response(403, headers=headers, json={"message": "API rate limit exceeded"}),
-    ])
+    gh = _stub_github(
+        monkeypatch,
+        [
+            httpx.Response(403, headers=headers, json={"message": "API rate limit exceeded"}),
+        ],
+    )
     with pytest.raises(ProviderError) as exc:
         gh.get_pull_request(PullRequestRef("o", "r", 1))
     assert exc.value.status == 429 and exc.value.code == "rate_limited"
@@ -165,11 +182,9 @@ def test_github_network_error_maps_to_502(monkeypatch):
 
 # ---- AC-4: pagination and 3000-file truncation ------------------------------
 
+
 def test_github_list_changed_files_paginates(monkeypatch):
-    page1 = [
-        {"filename": f"file{i}.txt", "status": "modified", "additions": 1, "deletions": 0}
-        for i in range(100)
-    ]
+    page1 = [{"filename": f"file{i}.txt", "status": "modified", "additions": 1, "deletions": 0} for i in range(100)]
     page2 = [{"filename": "file100.txt", "status": "added", "additions": 2, "deletions": 0}]
 
     def paged_req(self, method, url, headers=None, params=None, **kwargs):
@@ -188,10 +203,7 @@ def test_github_list_changed_files_paginates(monkeypatch):
 
 
 def test_github_list_changed_files_truncated_at_3000(monkeypatch):
-    full_page = [
-        {"filename": f"file{i}.txt", "status": "modified", "additions": 1, "deletions": 0}
-        for i in range(100)
-    ]
+    full_page = [{"filename": f"file{i}.txt", "status": "modified", "additions": 1, "deletions": 0} for i in range(100)]
     call_count = [0]
 
     def many_pages_req(self, method, url, headers=None, params=None, **kwargs):

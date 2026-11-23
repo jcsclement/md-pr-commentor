@@ -51,7 +51,7 @@ be selected for comment and the right pane is a placeholder.
 | AC-7 | Posting adds the comment to the right pane and highlights its block; the fake provider holds it, so reloading the file still shows it | e2e | |
 | AC-8 | Manual smoke test on a real sandbox PR (product owner): a text comment and an image comment appear on GitHub's Files changed tab on the right lines | checklist in the PR description | |
 | AC-9 | Fast checks and e2e green; API docs regenerated | standard checks | |
-| AC-10 | Unit and integration tests listed in §7 exist, name the ACs they prove, and pass (`scripts\test.ps1`, `scripts\e2e.ps1`) | `scripts\test.ps1` (backend unit, integration, frontend unit) + `scripts\e2e.ps1` |  |
+| AC-10 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) |  |
 
 ## 5. Plan items for the Ralph loop
 
@@ -77,6 +77,8 @@ be selected for comment and the right pane is a placeholder.
 fake provider and with `github_client`, asserting the exact request sent to GitHub, 422 empty body, 409 `pr_updated`,
 GitHub error mapping, no comment text in records; AC-4, AC-5); Playwright `e2e/comment.spec.ts` (select → compose →
 post → right pane and highlight, image comment; AC-6, AC-7).
+
+All tests are **hermetic** (AGENTS.md rule 3: offline, any order, no `backend/.env`, no leftovers; e2e specs import from `./hermetic`) and the code is **lint-clean** (rule 9).
 
 ## 8. Out of scope
 

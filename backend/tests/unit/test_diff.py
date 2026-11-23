@@ -1,7 +1,6 @@
 """Unit tests: unified-diff patch parsing (WO-003, AC-3)."""
-from __future__ import annotations
 
-import pytest
+from __future__ import annotations
 
 from app.diff import parse_patch
 
@@ -41,10 +40,7 @@ def test_no_newline_at_end_of_file():
 
 def test_multiple_hunks():
     """AC-3: multiple hunks track right-side line numbers independently."""
-    patch = (
-        "@@ -1,3 +1,3 @@\n line1\n-removed\n+added\n line3\n"
-        "@@ -10,2 +10,2 @@\n context\n-old\n+new"
-    )
+    patch = "@@ -1,3 +1,3 @@\n line1\n-removed\n+added\n line3\n@@ -10,2 +10,2 @@\n context\n-old\n+new"
     changed, commentable = parse_patch(patch)
     assert changed == [2, 11]
     assert commentable == [1, 2, 3, 10, 11]

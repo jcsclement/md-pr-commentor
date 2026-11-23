@@ -21,7 +21,8 @@ export default function App() {
   const [formError, setFormError] = useState<string | null>(null);
   const [pr, setPr] = useState<PrOut | null>(null);
   const [prError, setPrError] = useState<string | null>(null);
-  const [prLoading, setPrLoading] = useState(false);
+  // A PR link in the page URL is loaded on mount, so start in the loading state.
+  const [prLoading, setPrLoading] = useState(() => new URLSearchParams(window.location.search).has("pr"));
   const [selectedFile, setSelectedFile] = useState<string | null>(
     () => new URLSearchParams(window.location.search).get("file"),
   );
@@ -30,28 +31,42 @@ export default function App() {
     api.health().then(setHealth, (e: Error) => setHealthError(e.message));
   }, []);
 
-  async function loadPr(prUrl: string) {
+  // Fetches a PR; sets state only in the promise callbacks (safe to call from an effect).
+  function fetchPr(prUrl: string, isCurrent: () => boolean = () => true): Promise<void> {
+    return api.getPr(prUrl).then(
+      (result) => {
+        if (!isCurrent()) return;
+        setPr(result);
+        setSelectedFile((prev) => {
+          if (prev === null) return null;
+          return result.markdown_files.some((f) => f.path === prev && f.status !== "removed") ? prev : null;
+        });
+        setPrLoading(false);
+      },
+      (e: unknown) => {
+        if (!isCurrent()) return;
+        setPrError(e instanceof ApiError ? e.message : "An unexpected error occurred.");
+        setPrLoading(false);
+      },
+    );
+  }
+
+  function loadPr(prUrl: string) {
     setPrLoading(true);
     setPrError(null);
     setPr(null);
-    try {
-      const result = await api.getPr(prUrl);
-      setPr(result);
-      setSelectedFile((prev) => {
-        if (prev === null) return null;
-        return result.markdown_files.some((f) => f.path === prev && f.status !== "removed") ? prev : null;
-      });
-    } catch (e) {
-      setPrError(e instanceof ApiError ? e.message : "An unexpected error occurred.");
-    } finally {
-      setPrLoading(false);
-    }
+    void fetchPr(prUrl);
   }
 
   useEffect(() => {
     const prUrl = new URLSearchParams(window.location.search).get("pr");
-    if (prUrl) void loadPr(prUrl);
-  }, []); // mount only — loadPr uses only stable setters
+    if (!prUrl) return;
+    let current = true;
+    void fetchPr(prUrl, () => current);
+    return () => {
+      current = false;
+    };
+  }, []); // mount only; fetchPr uses only stable setters
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();

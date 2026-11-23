@@ -13,9 +13,8 @@ from app.providers.github import GitHubProvider
 
 
 def test_record_call_records_errors_by_class_name_only():
-    with pytest.raises(ValueError):
-        with record_call("github", "get", "/x"):
-            raise ValueError("secret detail")
+    with pytest.raises(ValueError), record_call("github", "get", "/x"):
+        raise ValueError("secret detail")
     rec = get_recorder().recent()[0]
     assert rec.error == "ValueError"
     assert "secret" not in json.dumps(asdict(rec))
@@ -41,7 +40,11 @@ def test_github_calls_are_recorded_without_the_token(monkeypatch, tmp_path):
 
     rec = get_recorder().recent(kind="outbound")[0]
     assert (rec.target, rec.route, rec.status, rec.rate_limit_remaining) == (
-        "github", "/repos/{owner}/{repo}/pulls/{number}", 200, 4999)
+        "github",
+        "/repos/{owner}/{repo}/pulls/{number}",
+        200,
+        4999,
+    )
     assert "s3cr3t-token" not in log.read_text(encoding="utf-8")
 
 

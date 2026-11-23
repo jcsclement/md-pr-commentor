@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "./hermetic";
 
 const PR7 = "https://github.com/octo/handbook/pull/7";
 const PR8 = "https://github.com/octo/handbook/pull/8";

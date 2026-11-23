@@ -42,7 +42,7 @@ After WO-006: threads are listed read-only.
 | AC-3 | UI: Reply box under each thread; Edit / Delete on own comments only; delete asks for confirmation; failures keep the text and show the error | e2e | |
 | AC-4 | After each action the right pane shows the new state without a full reload | e2e | |
 | AC-5 | Fast checks and e2e green; API docs regenerated | standard checks | |
-| AC-6 | Unit and integration tests listed in §7 exist, name the ACs they prove, and pass (`scripts\test.ps1`, `scripts\e2e.ps1`) | `scripts\test.ps1` (backend unit, integration, frontend unit) + `scripts\e2e.ps1` |  |
+| AC-6 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) |  |
 
 ## 5. Plan items for the Ralph loop
 
@@ -63,6 +63,8 @@ request shapes on stubbed responses, fake store; AC-1).
 **Integration**: `backend/tests/integration/test_comments_write_api.py` (reply/edit/delete through the app with the
 fake provider and with `github_client`; 422 empty body; 403 `not_own_comment` with zero outbound records; AC-2);
 Playwright `e2e/thread-actions.spec.ts` (reply, edit, delete with confirm, failure keeps text; AC-3, AC-4).
+
+All tests are **hermetic** (AGENTS.md rule 3: offline, any order, no `backend/.env`, no leftovers; e2e specs import from `./hermetic`) and the code is **lint-clean** (rule 9).
 
 ## 8. Out of scope
 

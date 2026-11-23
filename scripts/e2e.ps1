@@ -26,17 +26,28 @@ npm install --no-fund --no-audit --silent
 npx playwright install chromium
 Pop-Location
 
-# Start backend on :8020 with PROVIDER=fake; redirect output so it doesn't pollute the console
-$savedProvider = $env:PROVIDER
+# Hermetic: every spec must use the network-guarded fixture in e2e/hermetic.ts, not "@playwright/test" directly.
+$unguarded = @(Get-ChildItem "$root\e2e" -Filter *.spec.ts | Where-Object { (Get-Content $_.FullName -Raw) -match 'from\s+"@playwright/test"' })
+if ($unguarded.Count) {
+    Write-Host "Specs must import test/expect from ./hermetic: $($unguarded.Name -join ', ')" -ForegroundColor Red
+    exit 1
+}
+
+# Start the backend on :8020, hermetic: fake provider, and an empty working directory so backend/.env (your real
+# token and settings) is never read. (In PowerShell 5.1 an empty env var is deleted, so .env would win otherwise.)
+$saved = @{ PROVIDER = $env:PROVIDER; GITHUB_TOKEN = $env:GITHUB_TOKEN; OBSERVABILITY_LOG = $env:OBSERVABILITY_LOG }
 $env:PROVIDER = "fake"
-$backendLog = "$env:TEMP\md-pr-commenter-e2e-backend.log"
+Remove-Item Env:GITHUB_TOKEN, Env:OBSERVABILITY_LOG -ErrorAction SilentlyContinue
+$runDir = Join-Path $env:TEMP "md-pr-commenter-e2e-$PID"
+New-Item -ItemType Directory -Force $runDir | Out-Null
+$backendLog = "$runDir\backend.log"
 $backendProc = Start-Process -FilePath $py `
-    -ArgumentList "-m", "uvicorn", "app.main:app", "--port", "8020" `
-    -WorkingDirectory "$root\backend" `
+    -ArgumentList "-m", "uvicorn", "app.main:app", "--app-dir", "`"$root\backend`"", "--host", "127.0.0.1", "--port", "8020" `
+    -WorkingDirectory $runDir `
     -PassThru -NoNewWindow `
     -RedirectStandardOutput $backendLog `
     -RedirectStandardError "$backendLog.err"
-$env:PROVIDER = $savedProvider
+foreach ($k in $saved.Keys) { if ($null -ne $saved[$k]) { Set-Item "Env:$k" $saved[$k] } else { Remove-Item "Env:$k" -ErrorAction SilentlyContinue } }
 
 $e2eExit = 1
 try {
@@ -61,7 +72,9 @@ try {
         exit 1
     }
 
-    # Run Playwright
+    # Type-check the specs (lint layer for e2e), then run Playwright
+    & "$root\frontend\node_modules\.bin\tsc.cmd" -p "$root\e2e\tsconfig.json" --noEmit
+    if ($LASTEXITCODE -ne 0) { Write-Host "e2e specs don't type-check" -ForegroundColor Red; exit 1 }
     Push-Location "$root\e2e"
     npx playwright test
     $e2eExit = $LASTEXITCODE
@@ -71,6 +84,7 @@ try {
     if (-not $backendProc.HasExited) {
         taskkill /F /T /PID $backendProc.Id 2>$null | Out-Null
     }
+    Remove-Item -Recurse -Force $runDir -ErrorAction SilentlyContinue
 }
 
 if ($e2eExit -ne 0) { Write-Host "E2E tests FAILED" -ForegroundColor Red; exit 1 }

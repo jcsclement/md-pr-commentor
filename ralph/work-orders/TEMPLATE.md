@@ -43,7 +43,7 @@ Each criterion is checkable by a test or a command. Plan items cite these ids.
 | Id | Criterion | How it is checked | Done |
 |---|---|---|---|
 | AC-1 | … | layer + test file (unit / integration / e2e) |  |
-| AC-n | Unit and integration tests listed in §7 exist, name the ACs they prove, and pass (`scripts\test.ps1`, `scripts\e2e.ps1`) | `scripts\test.ps1` (backend unit, integration, frontend unit) + `scripts\e2e.ps1` |  |
+| AC-n | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) |  |
 
 Every work order has the last row above: both test layers are required, written and run.
 
@@ -67,6 +67,8 @@ Both layers are mandatory (AGENTS.md rule 7). List each test file with the ACs i
 `github_client` (real GitHub provider, canned HTTP); `e2e/<x>.spec.ts` for UI behaviour (… AC-n).
 
 Existing suites stay green. Deleting tests or relaxing assertions needs a *needs human* note.
+
+All tests are **hermetic** (AGENTS.md rule 3: offline, any order, no `backend/.env`, no leftovers; e2e specs import from `./hermetic`) and the code is **lint-clean** (rule 9).
 
 ## 8. Out of scope
 

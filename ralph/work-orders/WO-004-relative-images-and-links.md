@@ -44,7 +44,7 @@ After WO-003: relative image URLs resolve against the app's own origin and break
 | AC-4 | Link handling as in the decisions table (anchor, Markdown in PR, other relative, absolute) | vitest + e2e (sample `README.md` links to `docs/guide.md` and shows `docs/images/flow.png`) | |
 | AC-5 | Proxy calls are recorded by observability with the route template only (no path in the record's route) | observability test | |
 | AC-6 | Fast checks and e2e green; API docs regenerated | standard checks | |
-| AC-7 | Unit and integration tests listed in §7 exist, name the ACs they prove, and pass (`scripts\test.ps1`, `scripts\e2e.ps1`) | `scripts\test.ps1` (backend unit, integration, frontend unit) + `scripts\e2e.ps1` |  |
+| AC-7 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) |  |
 
 ## 5. Plan items for the Ralph loop
 
@@ -66,6 +66,8 @@ frontend `src/markdown/links.test.ts` (image `src` rewriting, link classificatio
 **Integration**: `backend/tests/integration/test_raw_api.py` (raw endpoint through the app: headers, 400/413/415, a
 private-repo image fetched through `github_client`, route-template-only records; AC-2, AC-5); Playwright
 `e2e/links.spec.ts` (image shown, links navigate as decided; AC-4).
+
+All tests are **hermetic** (AGENTS.md rule 3: offline, any order, no `backend/.env`, no leftovers; e2e specs import from `./hermetic`) and the code is **lint-clean** (rule 9).
 
 ## 8. Out of scope
 

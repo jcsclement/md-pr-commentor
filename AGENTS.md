@@ -21,7 +21,8 @@ facts it learned (one line each) under **Learned**.
 |---|---|
 | First-time setup | `.\scripts\setup.ps1` |
 | Run the app | `.\scripts\dev.ps1` |
-| **Fast checks**: backend unit + integration + guardrails, frontend unit + type-check + build (must be green to finish an item) | `.\scripts\test.ps1` |
+| **Fast checks**: lint (ruff, ruff format, ESLint, tsc), hermetic guardrails, backend unit + integration, frontend unit, build (must be green to finish an item) | `.\scripts\test.ps1` |
+| Auto-fix lint and formatting | `backend\.venv\Scripts\python.exe -m ruff check --fix backend; backend\.venv\Scripts\python.exe -m ruff format backend; npx --prefix frontend eslint frontend --fix` |
 | End-to-end suite (run by the driver after every item) | `.\scripts\e2e.ps1` |
 | Regenerate API docs | `.\scripts\api-docs.ps1` |
 | Work order dashboard | `.\scripts\wo-dashboard.ps1` |
@@ -33,7 +34,19 @@ facts it learned (one line each) under **Learned**.
    correlation id. Never record tokens, `Authorization` headers, or file/comment bodies.
 2. **API docs follow the interface.** Any change to a route, request or response model ⇒ run `scripts\api-docs.ps1`
    and commit `docs/apis/`. `tests/integration/test_api_docs.py` fails while they are stale.
-3. **Tests never touch the network.** Backend tests and e2e use the fake provider. `tests/test_no_network.py` guards it.
+3. **Hermetic tests.** Every test gives the same result on any machine, offline, in any order, and leaves nothing
+   behind. Guards (each has its own test, so a broken guard fails loudly):
+   - backend (`tests/conftest.py`, checked by `tests/test_no_network.py`): socket connects and DNS lookups to
+     anything but loopback raise; app env vars, proxies and `backend/.env` are never seen (scrubbed env, tests run
+     in `tests/`); settings, provider and recorder reset around each test; random order (pytest-randomly — rerun a
+     failure with `-p randomly -p "randomly_seed=N"`); the session fails if tests create or change files in the
+     working tree (use `tmp_path`).
+   - frontend unit (`src/test/hermetic.ts`): `fetch` and `WebSocket` throw unless a test stubs them
+     (`vi.stubGlobal`); shuffled order; UTC; mocks restored after each test.
+   - e2e (`e2e/hermetic.ts`): every spec imports `test`/`expect` from `./hermetic` (enforced by `scripts\e2e.ps1`);
+     the browser may only reach the app on 127.0.0.1:8020, other requests are aborted and fail the test; the backend
+     runs with `PROVIDER=fake`, no token, and a temp working directory (never `backend/.env`).
+   - No real clock or randomness in assertions: inject time/ids or compare shapes.
 4. **No secrets.** Never read, print or write `backend/.env` or any token. The token lives only in the backend.
 5. **Provider interface.** UI and API code talk to `CodeHostProvider`, never to GitHub-specific code directly.
 6. **Line endings.** LF everywhere (`.gitattributes`). Don't introduce CRLF.
@@ -45,10 +58,14 @@ facts it learned (one line each) under **Learned**.
      fake provider) and the `github_client` fixture (whole app, real GitHub provider, canned HTTP via
      `httpx.MockTransport`); and for UI behaviour, Playwright specs in `e2e/`.
    - Name tests after the AC they prove (`AC-3` in the docstring or test name). Each AC row's "How it is checked"
-     says which layer(s). Run `scripts\test.ps1` (unit + integration + guardrails) and, for UI items,
-     `scripts\e2e.ps1`; the driver re-runs both after every item.
+     says which layer(s). Run `scripts\test.ps1` (lint + hermetic + unit + integration) and, for UI items,
+     `scripts\e2e.ps1`; the driver re-runs both after every item. All tests follow rule 3 (hermetic).
    - You may adjust tests of code you change. Deleting tests or relaxing an assertion needs a *needs human* note.
 8. **Docs.** Update the docs a change affects (README, this file, work order AC ticks).
+9. **Lint clean.** Backend: `ruff check` and `ruff format --check` (config in `backend/pyproject.toml`). Frontend:
+   ESLint with zero warnings (`frontend/eslint.config.js`: TypeScript, React hooks, no `console`/`debugger`) and
+   `tsc`. e2e specs: type-checked by `scripts\e2e.ps1`. Fix the code rather than disabling a rule; an inline disable
+   needs a reason in the same comment.
 
 ## Learned
 

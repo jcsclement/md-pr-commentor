@@ -1,12 +1,13 @@
 """Integration tests: GET /api/prs/{owner}/{repo}/{number}/file (WO-003, AC-1, AC-2, AC-8)."""
+
 from __future__ import annotations
 
 import httpx
 
 from app.observability import get_recorder
 
-
 # ---- AC-2: file fetch returns expected shape --------------------------------
+
 
 def test_get_file_returns_text_and_metadata(client):
     """AC-2: response has path, sha, text, changed_lines, commentable_lines, has_patch."""
@@ -77,18 +78,34 @@ def test_get_file_unknown_pr_propagates_404(client):
 
 # ---- AC-2: has_patch=False for file without patch via github_client ---------
 
+
 def test_get_file_no_patch_has_patch_false(github_client):
     """AC-2: file with null patch returns has_patch=False and empty line lists."""
-    pr_resp = httpx.Response(200, json={
-        "number": 1, "title": "T", "state": "open", "merged": False,
-        "user": {"login": "alice"}, "base": {"sha": "base0"}, "head": {"sha": "head0"},
-        "html_url": "https://github.com/o/r/pull/1",
-    })
+    pr_resp = httpx.Response(
+        200,
+        json={
+            "number": 1,
+            "title": "T",
+            "state": "open",
+            "merged": False,
+            "user": {"login": "alice"},
+            "base": {"sha": "base0"},
+            "head": {"sha": "head0"},
+            "html_url": "https://github.com/o/r/pull/1",
+        },
+    )
     # Single file, no patch key → ChangedFile.patch will be None
-    files_resp = httpx.Response(200, json=[{
-        "filename": "README.md", "status": "modified",
-        "additions": 0, "deletions": 0,
-    }])
+    files_resp = httpx.Response(
+        200,
+        json=[
+            {
+                "filename": "README.md",
+                "status": "modified",
+                "additions": 0,
+                "deletions": 0,
+            }
+        ],
+    )
     content_resp = httpx.Response(200, text="# Hello\n")
 
     client = github_client([pr_resp, files_resp, content_resp])
@@ -103,18 +120,34 @@ def test_get_file_no_patch_has_patch_false(github_client):
 
 # ---- AC-1: 1 MB guard propagates through the app ---------------------------
 
+
 def test_get_file_too_large_413(github_client):
     """AC-1: file over 1 MB returns 413 file_too_large."""
-    pr_resp = httpx.Response(200, json={
-        "number": 1, "title": "T", "state": "open", "merged": False,
-        "user": {"login": "alice"}, "base": {"sha": "base0"}, "head": {"sha": "head0"},
-        "html_url": "https://github.com/o/r/pull/1",
-    })
-    files_resp = httpx.Response(200, json=[{
-        "filename": "big.md", "status": "modified",
-        "additions": 1, "deletions": 0,
-        "patch": "@@ -0,0 +1 @@\n+line",
-    }])
+    pr_resp = httpx.Response(
+        200,
+        json={
+            "number": 1,
+            "title": "T",
+            "state": "open",
+            "merged": False,
+            "user": {"login": "alice"},
+            "base": {"sha": "base0"},
+            "head": {"sha": "head0"},
+            "html_url": "https://github.com/o/r/pull/1",
+        },
+    )
+    files_resp = httpx.Response(
+        200,
+        json=[
+            {
+                "filename": "big.md",
+                "status": "modified",
+                "additions": 1,
+                "deletions": 0,
+                "patch": "@@ -0,0 +1 @@\n+line",
+            }
+        ],
+    )
     content_resp = httpx.Response(200, text="x" * (1_048_576 + 1))
 
     client = github_client([pr_resp, files_resp, content_resp])
@@ -124,6 +157,7 @@ def test_get_file_too_large_413(github_client):
 
 
 # ---- AC-8: observability records GitHub calls --------------------------------
+
 
 def test_get_file_records_all_outbound_calls(client):
     """AC-8: get_file records PR, files, and contents outbound calls."""

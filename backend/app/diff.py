@@ -1,4 +1,5 @@
 """Unified-diff patch → right-side line sets (WO-003, AC-3)."""
+
 from __future__ import annotations
 
 import re
