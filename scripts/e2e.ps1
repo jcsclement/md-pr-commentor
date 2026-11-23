@@ -12,7 +12,7 @@ if (-not (Test-Path $py)) {
 
 # Build frontend into frontend\dist (unless skipped)
 if (-not $SkipBuild) {
-    Write-Host "Building frontend…"
+    Write-Host "Building frontend..."
     Push-Location "$root\frontend"
     npm run build
     $buildExit = $LASTEXITCODE
@@ -23,7 +23,7 @@ if (-not $SkipBuild) {
 # Install e2e deps and Chromium browser (idempotent)
 Push-Location "$root\e2e"
 npm install --no-fund --no-audit --silent
-npx playwright install chromium --quiet
+npx playwright install chromium
 Pop-Location
 
 # Start backend on :8020 with PROVIDER=fake; redirect output so it doesn't pollute the console
@@ -35,7 +35,7 @@ $backendProc = Start-Process -FilePath $py `
     -WorkingDirectory "$root\backend" `
     -PassThru -NoNewWindow `
     -RedirectStandardOutput $backendLog `
-    -RedirectStandardError $backendLog
+    -RedirectStandardError "$backendLog.err"
 $env:PROVIDER = $savedProvider
 
 $e2eExit = 1
@@ -52,7 +52,7 @@ try {
     for ($i = 0; $i -lt 30; $i++) {
         Start-Sleep 1
         try {
-            $r = Invoke-WebRequest -Uri "http://localhost:8020/api/health" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+            $r = Invoke-WebRequest -Uri "http://127.0.0.1:8020/api/health" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
             if ($r.StatusCode -eq 200) { $ready = $true; break }
         } catch { }
     }

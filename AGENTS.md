@@ -46,5 +46,5 @@ facts it learned (one line each) under **Learned**.
 - Fake provider fixtures are JSON files in `backend/app/providers/fixtures/`; each PR needs `pr_N.json` (PullRequest fields) and `pr_N_files.json` (list of ChangedFile fields). Register them in `_PR_FIXTURES` in `fake.py`.
 - The sandbox in this environment requires explicit approval to run Python binaries; if `test_api_docs.py` fails, run `.\scripts\api-docs.ps1` to regenerate the docs.
 - `GET /api/prs?url=` route is in `backend/app/api/prs.py`; ProviderError exceptions are handled by the app-level exception handler in `main.py`.
-- e2e Playwright suite is in `e2e/`; config uses `channel: "msedge"` (system Edge, always present on Windows 10/11); `scripts/e2e.ps1` builds the frontend, starts the backend on :8020 with `PROVIDER=fake`, then runs Playwright. Run `.\scripts\e2e.ps1` after any UI change to verify AC-6..AC-9 of WO-002.
-- Sandbox in this environment also blocks running `npx`/Playwright from agent invocations; run `.\scripts\e2e.ps1` manually from the repo root if the agent cannot.
+- e2e Playwright suite is in `e2e/` (bundled Chromium, base URL `http://127.0.0.1:8020` - not `localhost`, which resolves to ::1 first on Windows while uvicorn listens on 127.0.0.1). `scripts/e2e.ps1` builds the frontend, starts the backend on :8020 with `PROVIDER=fake`, then runs Playwright.
+- The agent sandbox blocks `npx`/Playwright; the loop driver runs `scripts\e2e.ps1` itself after every few items and at the end of a run.

@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-002 |
-| **Status** | in-production |
-| **Branch** | — |
+| **Status** | in-review |
+| **Branch** | `ralph/plan-20261122` |
 | **PR** | — |
 | **Priority** | P1 |
 | **Size** | M |
@@ -44,10 +44,10 @@ WO-001 skeleton (2026-11-22): the PR-link form validates the link client-side on
 | AC-3 | GitHub errors map to the envelope: 404 → 404 `pr_not_found` ("not found or the token can't see it"), 401 → 502 `github_auth_failed`, 403 rate limit → 429 `rate_limited` with reset time, network errors → 502 `github_unreachable` | API tests with stubbed responses | ✅ |
 | AC-4 | GitHub pagination is followed for files; a PR with more than 3000 files shows a "list truncated by GitHub" note | provider test with a stubbed 2-page response | ✅ |
 | AC-5 | Every GitHub call goes through `_request` and is recorded with its route template | observability test asserts the records for one `GET /api/prs` | ✅ |
-| AC-6 | Left pane: submitting a valid link loads the PR (title, #number, state shown in the header) and lists the Markdown files grouped by folder with a status badge; removed files greyed and not clickable; a PR with no Markdown changes says so; errors shown in the alert bar | e2e | |
-| AC-7 | The PR link and selected file are kept in the page URL; reloading reopens the same PR and file | e2e | |
-| AC-8 | Playwright suite in `e2e/` runs the built app against the backend with `PROVIDER=fake` on its own port; `scripts\e2e.ps1` runs it and exits non-zero on failure; `README.md` and `AGENTS.md` document it | run `scripts\e2e.ps1` | |
-| AC-9 | Fast checks and e2e green; API docs regenerated | `scripts\test.ps1`, `scripts\e2e.ps1`, `tests/test_api_docs.py` | |
+| AC-6 | Left pane: submitting a valid link loads the PR (title, #number, state shown in the header) and lists the Markdown files grouped by folder with a status badge; removed files greyed and not clickable; a PR with no Markdown changes says so; errors shown in the alert bar | e2e | ✅ |
+| AC-7 | The PR link and selected file are kept in the page URL; reloading reopens the same PR and file | e2e | ✅ |
+| AC-8 | Playwright suite in `e2e/` runs the built app against the backend with `PROVIDER=fake` on its own port; `scripts\e2e.ps1` runs it and exits non-zero on failure; `README.md` and `AGENTS.md` document it | run `scripts\e2e.ps1` | ✅ |
+| AC-9 | Fast checks and e2e green; API docs regenerated | `scripts\test.ps1`, `scripts\e2e.ps1`, `tests/test_api_docs.py` | ✅ |
 
 ## 5. Plan items for the Ralph loop
 

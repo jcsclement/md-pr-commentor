@@ -5,13 +5,13 @@ export default defineConfig({
   testMatch: "**/*.spec.ts",
   timeout: 30000,
   use: {
-    baseURL: "http://localhost:8020",
+    baseURL: "http://127.0.0.1:8020",
     actionTimeout: 10000,
   },
   projects: [
     {
-      name: "msedge",
-      use: { ...devices["Desktop Edge"], channel: "msedge" },
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
     },
   ],
   reporter: [["line"], ["html", { open: "never" }]],
