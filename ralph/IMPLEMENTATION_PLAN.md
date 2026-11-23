@@ -40,3 +40,6 @@ proves its test-layer AC. `- [ ]` open · `- [x]` done · `- [!]` blocked (`NEED
 
 - note: iteration 2 of run 20261122-wo003 failed and was discarded: agent exited with 1. Summary: ralph: iteration 2 of 20261122-wo003 (no summary written)
   - The attempt is saved as `ralph/runs/20261122-wo003-iter2.patch` (apply with `git apply`, then fix what failed).
+
+- note: iteration 3 of run 20261122-wo003 failed and was discarded: agent exited with 1. Summary: ralph: iteration 3 of 20261122-wo003 (no summary written)
+  - The attempt is saved as `ralph/runs/20261122-wo003-iter3.patch` (apply with `git apply`, then fix what failed).
