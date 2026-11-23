@@ -19,7 +19,7 @@ or PR is created (`wo-dashboard.ps1 --record` fills in PRs it finds for a record
 | [WO-005](WO-005-comment-on-selection.md) | Select text or an image in the rendered file and post a comment to the PR on GitHub | 6, 7, 8 | M | in-review (merged) | none |
 | [WO-006](WO-006-load-existing-comments.md) | Load the PR's existing review comments on the selected Markdown file into the right pane | 7, 8 | M | approved | none |
 | [WO-007](WO-007-reply-edit-delete.md) | Reply to review threads, and edit or delete your own comments | 7, 8 | S | approved | none |
-| [WO-008](WO-008-comment-status.md) | Show each comment thread's status in the right pane, kept current automatically | 7, 9 | M | draft | none |
+| [WO-008](WO-008-comment-status.md) | Show each comment thread's status in the right pane, kept current automatically | 7, 9 | M | approved | none |
 
 Features (product owner, 2026-11-22): 1 web app · 2 PR link input · 3 three-pane layout · 4 left pane lists changed
 `.md` files · 5 middle pane renders the selected file read-only · 6 select text or an image and comment · 7 comments in

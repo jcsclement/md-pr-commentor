@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-008 |
-| **Status** | draft |
+| **Status** | approved |
 | **Branch** | — |
 | **PR** | — |
 | **Priority** | P2 |
@@ -12,7 +12,7 @@
 | **Stage** | feature line · depends on WO-006 (threads in the right pane) and WO-005 (posting) · built right after WO-006, before reply / edit / delete |
 | **Areas** | `backend/app/providers/` (`base.py`, `github.py`, `fake.py`, `fixtures/`) · `backend/app/api/comments.py` · `frontend/src/components/CommentsPane.tsx` · `frontend/src/` · `e2e/` · `docs/apis/` |
 | **Drafted by / on** | agent (setup session) · 2026-11-22 |
-| **Approved by / on** | — |
+| **Approved by / on** | product owner, in chat · 2026-11-22 |
 
 ## 1. Goal
 
