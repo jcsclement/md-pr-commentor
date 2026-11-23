@@ -13,3 +13,32 @@ proves its test-layer AC. Finished items and their notes are in `ralph/DONE.md` 
 ## WO-007 — Reply to threads, edit and delete own comments
 
 - [ ] WO-007-1 (S, backend/app/providers/ + backend/app/api/comments.py + frontend/src/components/ + e2e/): `reply`, `update_comment`, `delete_comment` on `CodeHostProvider`; `GitHubProvider` (`POST …/comments/{id}/replies`, `PATCH …/pulls/comments/{id}`, `DELETE …/pulls/comments/{id}`); `FakeProvider` (in-memory mutations); `POST /api/prs/{owner}/{repo}/{number}/comments/{id}/replies`, `PATCH /api/prs/{owner}/{repo}/{number}/comments/{id}`, `DELETE /api/prs/{owner}/{repo}/{number}/comments/{id}` — empty body → 422, another user's comment → 403 `not_own_comment` with no GitHub call (observability assert: zero outbound records); UI: reply box under each thread, Edit / Delete controls on own comments only, delete confirm dialog, failures keep text and show error, pane updates immediately without full reload; `backend/tests/test_comments_write.py`; `e2e/thread-actions.spec.ts`; API docs. Acceptance: AC-1..AC-5, AC-6 of ralph/work-orders/WO-007-reply-edit-delete.md
+
+- note: iteration 1 of run 20261122-wo006-008-007 failed and was discarded: end-to-end (scripts\e2e.ps1) red. Summary: WO-008-1: added list_thread_status (GraphQL paged, fake fixtures), ThreadStatus dataclass, status merged into GET .../comments as {threads, status_unavailable} envelope; 31 new tests (18 unit + 13 integration); API docs regenerated; 250 backend tests green.
+  - The attempt is saved as `ralph/runs/20261122-wo006-008-007-iter1.patch` (apply with `git apply`, then fix what failed).
+  - Full check output: `ralph/runs/20261122-wo006-008-007-iter1-e2e.log`. What failed:
+    > - Expect "toHaveCount" locator('.pane-comments > ul.comment-list').getByTestId('thread-card') with timeout 5000ms
+    > - unexpected value "0"
+    > 12 |   await expect(
+    > at waitForThreads (C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\threads.spec.ts:14:5)
+    > at C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\threads.spec.ts:123:11
+    > Error Context: test-results\threads-AC-5-ΓÇö-outdated-an-0d6ef--without-a-full-page-reload-chromium\error-context.md
+    > 28) [chromium] ΓÇ║ render.spec.ts:97:3 ΓÇ║ AC-7 ΓÇö loading, errors and scroll position ΓÇ║ switching files keeps each file's scroll position
+    > Error: expect(locator).toHaveText(expected) failed
+    > Expected: "Guide"
+    > Timeout: 5000ms
+    > Error: element(s) not found
+    > - Expect "toHaveText" getByTestId('doc-pane').locator('h1') with timeout 5000ms
+    > > 100 |     await expect(pane.locator("h1")).toHaveText("Guide");
+    > at C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\render.spec.ts:100:38
+    > Error Context: test-results\render-AC-7-ΓÇö-loading-erro-4602f-each-file-s-scroll-position-chromium\error-context.md
+    > 29) [chromium] ΓÇ║ comment.spec.ts:104:3 ΓÇ║ AC-7 ΓÇö posting ΓÇ║ a failure keeps the text and shows GitHub's reason
+    > TimeoutError: locator.scrollIntoViewIfNeeded: Timeout 10000ms exceeded.
+    > at dragSelect (C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\comment.spec.ts:10:15)
+    > at C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\comment.spec.ts:112:11
+    > Error Context: test-results\comment-AC-7-ΓÇö-posting-a-f-127bd-t-and-shows-GitHub-s-reason-chromium\error-context.md
+    > 29 failed
+    > [chromium] ΓÇ║ render.spec.ts:76:3 ΓÇ║ AC-7 ΓÇö loading, errors and scroll position ΓÇ║ shows a loading state, then the file
+    > [chromium] ΓÇ║ render.spec.ts:86:3 ΓÇ║ AC-7 ΓÇö loading, errors and scroll position ΓÇ║ shows the error from the API in the pane
+    > [chromium] ΓÇ║ render.spec.ts:97:3 ΓÇ║ AC-7 ΓÇö loading, errors and scroll position ΓÇ║ switching files keeps each file's scroll position
+    > E2E tests FAILED
