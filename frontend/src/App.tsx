@@ -1,6 +1,9 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { api, ApiError, type Health, type PrOut } from "./api";
-import { DocumentPane } from "./components/DocumentPane";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { api, ApiError, type CommentOut, type FileOut, type Health, type PrOut } from "./api";
+import { CommentsPane, type Draft } from "./components/CommentsPane";
+import { DocumentPane, type FocusRange } from "./components/DocumentPane";
+import { previewAnchor } from "./markdown/anchor";
+import type { SourceAnchor } from "./markdown/selection";
 import { parsePrUrl } from "./prUrl";
 
 function groupByFolder(files: PrOut["markdown_files"]): [string, PrOut["markdown_files"]][] {
@@ -24,6 +27,13 @@ export default function App() {
   const [prError, setPrError] = useState<string | null>(null);
   // A PR link in the page URL is loaded on mount, so start in the loading state.
   const [prLoading, setPrLoading] = useState(() => new URLSearchParams(window.location.search).has("pr"));
+  // WO-005: the open file, the comment being written, and the comments posted per file in this session.
+  const [loadedFile, setLoadedFile] = useState<FileOut | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [commentsByFile, setCommentsByFile] = useState<Record<string, CommentOut[]>>({});
+  const [focus, setFocus] = useState<FocusRange | null>(null);
+  const [focusedCommentId, setFocusedCommentId] = useState<number | null>(null);
+  const [focusKey, setFocusKey] = useState(0);
   const [selectedFile, setSelectedFile] = useState<string | null>(
     () => new URLSearchParams(window.location.search).get("file"),
   );
@@ -82,6 +92,8 @@ export default function App() {
   }
 
   function onFileSelect(path: string) {
+    setDraft(null);
+    setLoadedFile(null);
     setSelectedFile(path);
     const params = new URLSearchParams(window.location.search);
     params.set("file", path);
@@ -90,6 +102,37 @@ export default function App() {
 
   const groups = pr ? groupByFolder(pr.markdown_files) : null;
   const prRef = pr ? parsePrUrl(pr.html_url) : null;
+  const fileKey = prRef && selectedFile ? `${prRef.owner}/${prRef.repo}#${prRef.number}:${selectedFile}` : "";
+  const fileComments = useMemo(() => (fileKey ? (commentsByFile[fileKey] ?? []) : []), [commentsByFile, fileKey]);
+  const commentedRanges = useMemo(
+    () => fileComments.map((c) => ({ id: c.id, start: c.requested_start, end: c.requested_end })),
+    [fileComments],
+  );
+
+  const onCompose = useCallback(
+    (anchor: SourceAnchor) =>
+      setDraft({ anchor, preview: previewAnchor(anchor.start, anchor.end, loadedFile?.commentable_lines ?? []) }),
+    [loadedFile],
+  );
+
+  async function postComment(body: string) {
+    if (!prRef || !selectedFile || !draft || !loadedFile) return;
+    const created = await api.createComment(prRef.owner, prRef.repo, prRef.number, {
+      path: selectedFile,
+      start_line: draft.anchor.start,
+      end_line: draft.anchor.end,
+      quote: draft.anchor.quote,
+      kind: draft.anchor.kind,
+      body,
+      head_sha: loadedFile.sha,
+    });
+    setCommentsByFile((all) => ({ ...all, [fileKey]: [...(all[fileKey] ?? []), created] }));
+    setDraft(null);
+    window.getSelection()?.removeAllRanges();
+    setFocusedCommentId(created.id);
+    setFocusKey((k) => k + 1);
+    setFocus({ start: created.requested_start, end: created.requested_end, key: Date.now() });
+  }
   const openablePaths = useMemo(
     () => (pr ? pr.markdown_files.filter((f) => f.status !== "removed").map((f) => f.path) : []),
     [pr],
@@ -225,16 +268,32 @@ export default function App() {
             path={selectedFile}
             prFiles={openablePaths}
             onOpenFile={onFileSelect}
+            onFileLoaded={setLoadedFile}
+            onCompose={onCompose}
+            commented={commentedRanges}
+            focus={focus}
+            onCommentedBlockClick={(id) => {
+              setFocusedCommentId(id);
+              setFocusKey((k) => k + 1);
+            }}
           />
         ) : (
           <section className="pane pane-doc" aria-label="Rendered Markdown">
             <p className="muted">Select a file to render it here.</p>
           </section>
         )}
-        <aside className="pane pane-comments" aria-label="Comments">
-          <h2>Comments</h2>
-          <p className="muted">Select text or an image in the document to comment.</p>
-        </aside>
+        <CommentsPane
+          draft={draft}
+          comments={fileComments}
+          focusedId={focusedCommentId}
+          focusKey={focusKey}
+          onSubmit={postComment}
+          onCancel={() => setDraft(null)}
+          onSelect={(c) => {
+            setFocusedCommentId(c.id);
+            setFocus({ start: c.requested_start, end: c.requested_end, key: Date.now() });
+          }}
+        />
       </main>
     </div>
   );

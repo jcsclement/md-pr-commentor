@@ -36,6 +36,34 @@ export interface FileOut {
   has_patch: boolean;
 }
 
+export interface CommentIn {
+  path: string;
+  start_line: number;
+  end_line: number;
+  quote: string;
+  kind: "text" | "image";
+  body: string;
+  head_sha: string;
+}
+
+export interface CommentOut {
+  id: number;
+  author: string;
+  body: string;
+  created_at: string;
+  html_url: string;
+  path: string;
+  start_line: number | null;
+  line: number | null;
+  subject_type: "line" | "file";
+  requested_start: number;
+  requested_end: number;
+  anchor_label: string;
+  clamped: boolean;
+  quote: string;
+  kind: "text" | "image";
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -66,6 +94,11 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 export const api = {
   health: () => request<Health>("/api/health"),
   getPr: (url: string) => request<PrOut>(`/api/prs?url=${encodeURIComponent(url)}`),
+  createComment: (owner: string, repo: string, number: number, comment: CommentIn) =>
+    request<CommentOut>(`/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments`, {
+      method: "POST",
+      body: JSON.stringify(comment),
+    }),
   getFile: (owner: string, repo: string, number: number, path: string) =>
     request<FileOut>(
       `/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/file?path=${encodeURIComponent(path)}`,

@@ -141,6 +141,9 @@ md.renderer.rules.fence = (tokens, idx, options, _env, self) => {
   const langClass = lang ? ` class="hljs language-${escapeHtml(lang)}"` : ` class="hljs"`;
   return `<pre${self.renderAttrs(token)}><code${langClass}>${code}</code></pre>\n`;
 };
+// Raw HTML blocks render as-is (no attributes), so wrap them to carry their source lines like any other block.
+md.renderer.rules.html_block = (tokens, idx, _options, _env, self) =>
+  `<div${self.renderAttrs(tokens[idx])}>${tokens[idx].content}</div>\n`;
 md.renderer.rules.code_block = (tokens, idx, _options, _env, self) =>
   `<pre${self.renderAttrs(tokens[idx])}><code class="hljs">${escapeHtml(tokens[idx].content)}</code></pre>\n`;
 
@@ -170,6 +173,7 @@ const EXTERNAL_REL = "noopener noreferrer";
 function rewriteLink(node: Element, links: LinkContext): void {
   if (node.tagName === "IMG") {
     const src = node.getAttribute("src") ?? "";
+    if (src) node.setAttribute("data-source-src", src); // as written in the file, for comment anchoring (WO-005)
     if (!src || isAbsoluteUrl(src)) return;
     const path = resolveRepoPath(links.filePath, src);
     if (path) node.setAttribute("src", links.rawUrl(path));

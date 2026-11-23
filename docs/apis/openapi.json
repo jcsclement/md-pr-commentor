@@ -131,6 +131,170 @@
         "title": "ChangedFileOut",
         "type": "object"
       },
+      "CommentIn": {
+        "properties": {
+          "body": {
+            "description": "The comment",
+            "maxLength": 65000,
+            "title": "Body",
+            "type": "string"
+          },
+          "end_line": {
+            "description": "Last selected source line (inclusive)",
+            "minimum": 1.0,
+            "title": "End Line",
+            "type": "integer"
+          },
+          "head_sha": {
+            "description": "Head commit the file was loaded at",
+            "minLength": 7,
+            "title": "Head Sha",
+            "type": "string"
+          },
+          "kind": {
+            "default": "text",
+            "enum": [
+              "text",
+              "image"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "path": {
+            "description": "Repository path of the Markdown file",
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "quote": {
+            "default": "",
+            "description": "The selected text, or the image's alt / file name",
+            "maxLength": 10000,
+            "title": "Quote",
+            "type": "string"
+          },
+          "start_line": {
+            "description": "First selected source line (1-based)",
+            "minimum": 1.0,
+            "title": "Start Line",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "start_line",
+          "end_line",
+          "body",
+          "head_sha"
+        ],
+        "title": "CommentIn",
+        "type": "object"
+      },
+      "CommentOut": {
+        "properties": {
+          "anchor_label": {
+            "title": "Anchor Label",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "clamped": {
+            "title": "Clamped",
+            "type": "boolean"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "html_url": {
+            "title": "Html Url",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "text",
+              "image"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "requested_end": {
+            "title": "Requested End",
+            "type": "integer"
+          },
+          "requested_start": {
+            "title": "Requested Start",
+            "type": "integer"
+          },
+          "start_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Line"
+          },
+          "subject_type": {
+            "enum": [
+              "line",
+              "file"
+            ],
+            "title": "Subject Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "body",
+          "created_at",
+          "html_url",
+          "path",
+          "start_line",
+          "line",
+          "subject_type",
+          "requested_start",
+          "requested_end",
+          "anchor_label",
+          "clamped",
+          "quote",
+          "kind"
+        ],
+        "title": "CommentOut",
+        "type": "object"
+      },
       "FileOut": {
         "properties": {
           "changed_lines": {
@@ -450,6 +614,76 @@
         "summary": "Load a PR and list its changed Markdown files",
         "tags": [
           "prs"
+        ]
+      }
+    },
+    "/api/prs/{owner}/{repo}/{number}/comments": {
+      "post": {
+        "operationId": "create_comment_api_prs__owner___repo___number__comments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "title": "Repo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post a review comment on selected source lines (line comment inside the diff, file-level outside)",
+        "tags": [
+          "comments"
         ]
       }
     },
