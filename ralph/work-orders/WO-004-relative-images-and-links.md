@@ -5,7 +5,7 @@
 | **Id** | WO-004 |
 | **Status** | in-review |
 | **Branch** | `ralph/20261122-wo003` |
-| **PR** | — |
+| **PR** | Giftlin2026/md-pr-commenter#3 |
 | **Priority** | P2 |
 | **Size** | S |
 | **Source** | Setup session design question, 2026-11-22 (default accepted: backend proxy at PR head) |

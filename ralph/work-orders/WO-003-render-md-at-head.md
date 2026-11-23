@@ -5,7 +5,7 @@
 | **Id** | WO-003 |
 | **Status** | in-review |
 | **Branch** | `ralph/20261122-wo003` |
-| **PR** | — |
+| **PR** | Giftlin2026/md-pr-commenter#3 |
 | **Priority** | P1 |
 | **Size** | M |
 | **Source** | Product owner request in chat, 2026-11-22 (feature 5: "middle pane renders the selected .md read-only"; decision: PR head + changed-line highlight) |
