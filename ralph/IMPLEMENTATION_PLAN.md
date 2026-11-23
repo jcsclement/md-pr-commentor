@@ -40,3 +40,5 @@ proves its test-layer AC. `- [ ]` open · `- [x]` done · `- [!]` blocked (`NEED
 - note: WO-004-1 built by hand in the setup session (2026-11-22) while the loop waited for the usage limit reset. Backend `app/raw.py` (path safety, image types, 10 MB) + `GET .../raw`; renderer link context in `frontend/src/markdown/render.ts` + `paths.ts`; image fixtures in `fixtures/raw/octo/handbook/`. Absolute images are not in the e2e fixture because the hermetic e2e guard blocks other hosts; they're covered by unit tests.
 
 - note: WO-005-1..3 built by hand in the setup session (2026-11-22). Backend `app/anchoring.py` + `diff.parse_hunks`, `create_comment` on both providers, `POST .../comments`, validation errors in the envelope, 403s name the missing token permission. Frontend `markdown/selection.ts` (selection/image → lines), `markdown/anchor.ts` (composer preview), `components/CommentsPane.tsx`. Open: AC-7's "reload still shows it" needs the comment list from WO-006; AC-8 is the product owner's manual check on a real PR.
+
+- note: iteration 1 of run 20261122-wo006-008-007 failed and was discarded: agent exited with 1. Summary: ralph: plan pass 20261122-wo006-008-007
