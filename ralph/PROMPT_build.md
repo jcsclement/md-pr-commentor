@@ -1,37 +1,56 @@
 You are the BUILD station of a Ralph loop for this repository. Do exactly ONE plan item, then stop.
 
-1. Read `AGENTS.md` (layout, commands, standing rules) and `ralph/IMPLEMENTATION_PLAN.md`.
-2. Pick the first open item (`- [ ]`) whose dependencies are done. If the plan has a `note:` that an earlier
-   iteration of this item failed, start from that attempt: `git apply ralph/runs/<file>.patch`, read the failure
-   excerpt (and the full check log it names), and fix what failed instead of starting over. Read the work order it cites — goal, decisions,
-   the acceptance criteria it names, constraints, out of scope. The work order is the spec: build exactly that.
-3. Search the code before writing; reuse what exists. Implement the item fully: code, tests for the ACs it cites,
-   docs it affects. **Tests are part of the item, in both layers (AGENTS.md rule 7):** write the unit tests
-   (`backend/tests/unit/`, `frontend/src/**/*.test.ts`) and integration tests (`backend/tests/integration/` with the
-   `client` and `github_client` fixtures; `e2e/*.spec.ts` for UI) that the work order's §7 lists for this item's
-   ACs. Write tests first where you can. An item that changes source without adding or changing tests is rejected
-   by the driver. Tests must be **hermetic** (rule 3): use the fake provider, `github_client`/stubbed responses,
-   `tmp_path`, `vi.stubGlobal("fetch", …)`, and in e2e import `test`/`expect` from `./hermetic` — never the network,
-   the real clock or `backend/.env`. Code must be **lint-clean** (rule 9): run the auto-fix command from `AGENTS.md`
-   before the checks. Follow every standing rule in `AGENTS.md`, in particular:
-   - every outbound call to a code host goes through `app.observability.record_call`;
-   - API changes ⇒ run `.\scripts\api-docs.ps1` and include `docs/apis/`;
-   - tests use the fake provider (add fixtures under `backend/app/providers/fixtures/`), never the network;
-   - LF line endings; no secrets; never open `backend/.env`.
-4. Run `.\scripts\test.ps1` (lint, hermetic guardrails, backend unit + integration, frontend unit, type-check,
-   build) until it is green. If the item touches the UI, also try `.\scripts\e2e.ps1`; if your sandbox blocks it, say so in the
-   plan note — the driver runs it after every item and discards the item if it is red.
-5. Update `ralph/IMPLEMENTATION_PLAN.md`: mark the item `[x]` with a one-line note (what you did, anything the next
-   iteration should know). In the work order, tick (✅) only the ACs you proved with a passing test, and set its
-   **Status** to `in-production` if it was `approved`. Add useful operational facts to `AGENTS.md` → **Learned**.
-6. Write one line to `ralph/.iteration-summary`: `WO-nnn-k: <what changed>`. Do not commit — the driver commits
-   after it re-runs the checks.
+## 1. Read only what the item needs (context budget)
 
-If you cannot make the checks green, or the spec is ambiguous, or the only way forward deletes a test or relaxes an
-assertion: revert your changes to source files, mark the item `[!]` with `NEEDS HUMAN: <reason>` in the plan, write
-the summary, and stop.
+- `AGENTS.md`, then `ralph/IMPLEMENTATION_PLAN.md` (open items only; finished work is in `ralph/DONE.md` — don't read it).
+- Pick the first open item (`- [ ]`) whose dependencies are done. In the work order it cites, read §3 Decisions,
+  §4 Acceptance criteria and §7 Test expectations; skip the rest unless you need it.
+- If a `note:` under the item says an earlier attempt failed: `git apply ralph/runs/<run>-iter<n>.patch`, read the
+  failure excerpt in the note, and fix that — don't start over. Open the full check log only if the excerpt isn't enough.
+- Find code with Grep/Glob first, then Read only the files (or line ranges) you will change or call.
+- Never read: `**/package-lock.json`, `docs/apis/openapi.json`, `frontend/dist/`, `e2e/test-results/`,
+  `e2e/playwright-report/`, `ralph/runs/*.json`, `ralph/work-orders/DASHBOARD.md`, `ralph/DONE.md`.
 
-Never: edit `ralph/loop.ps1`, `ralph/PROMPT_*.md`, `scripts/test.ps1`, `scripts/e2e.ps1`,
-`backend/tests/conftest.py`, `backend/tests/test_no_network.py`, or an approved work order's header rows (other than
-Status → in-production); run `git commit`, `git push` or any network tool; install packages beyond what the item needs
-(npm/pip packages an item needs are fine — name them in the summary).
+## 2. Build it
+
+The work order is the spec: build exactly the item's ACs. Reuse what exists. Code, tests and docs together:
+
+- **Tests in both layers** (AGENTS.md rule 7): unit (`backend/tests/unit/`, `frontend/src/**/*.test.ts`) and integration
+  (`backend/tests/integration/` with `client` / `github_client`; `e2e/*.spec.ts` for UI — specs import from `./hermetic`).
+  Source changes without test changes are rejected by the driver.
+- **Hermetic** (rule 3): fake provider, `github_client`, `tmp_path`, `vi.stubGlobal("fetch", …)`, fake timers; never
+  the network, the real clock or `backend/.env`.
+- **Observability** for every outbound call (`record_call`); **API docs** regenerated after API changes; LF endings.
+
+## 3. Run commands exactly like this
+
+Always from the repository root, exactly in these forms — anything else (`cd`, `Set-Location`, absolute paths,
+`&` with a full path, `Start-Process`) is refused and wastes a turn:
+
+| Purpose | Command |
+|---|---|
+| One backend test file | `backend\.venv\Scripts\python.exe -m pytest -q -p no:randomly backend/tests/unit/test_x.py` |
+| Backend lint fix | `backend\.venv\Scripts\python.exe -m ruff check --fix backend` then `backend\.venv\Scripts\python.exe -m ruff format backend` |
+| One frontend test file | `npm --prefix frontend run test -- src/x.test.ts` |
+| Frontend lint / types | `npm --prefix frontend run lint` · `npm --prefix frontend run typecheck` |
+| API docs | `.\scripts\api-docs.ps1` |
+| All fast checks (once at the end, again only after a fix) | `.\scripts\test.ps1` |
+
+Don't run `.\scripts\e2e.ps1`: the driver runs it after you finish (write the e2e specs anyway). Don't use skills, web
+tools or sub-agents. Never edit any `settings.json`.
+
+## 4. Finish
+
+- `.\scripts\test.ps1` green.
+- In `ralph/IMPLEMENTATION_PLAN.md`: mark the item `[x]` and replace any `note:` lines under it with ONE line
+  (≤ 200 characters): what you did and what the next iteration must know.
+- In the work order: tick (✅) only ACs proved by a passing test; set **Status** to `in-production` if it was `approved`.
+- `AGENTS.md` → **Learned**: add at most one line, only for a durable fact the next item needs (not a summary).
+- Write one line to `ralph/.iteration-summary`: `WO-nnn-k: <what changed>`. Don't commit; the driver does.
+
+If the checks can't be made green, the spec is ambiguous, or the only way forward deletes a test or relaxes an
+assertion: revert your source changes, mark the item `[!]` with `NEEDS HUMAN: <reason>`, write the summary, stop.
+
+Never edit `ralph/loop.ps1`, `ralph/PROMPT_*.md`, `scripts/test.ps1`, `scripts/e2e.ps1`, `backend/tests/conftest.py`,
+`backend/tests/test_no_network.py`, or an approved work order's header rows (other than Status → in-production). Never
+`git commit`, `git push` or use the network. New npm/pip packages only when the item needs them (name them in the summary).
