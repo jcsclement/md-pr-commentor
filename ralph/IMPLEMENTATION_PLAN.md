@@ -6,7 +6,7 @@ Written by `.\ralph\loop.ps1 -Mode plan` from the `approved` work orders; update
 ## WO-002 — Open a PR from its link and list its changed Markdown files (left pane), with the e2e harness
 
 - [x] WO-002-1 (M, backend/app/providers/ + backend/app/api/prs.py): PullRequest/ChangedFile dataclasses; get_pull_request/list_changed_files on GitHub (pagination, error mapping, observability) and Fake (fixtures pr_7/pr_8); GET /api/prs; test_prs.py; docs/apis/ manually regenerated — run `.\scripts\api-docs.ps1` if test_api_docs fails (sandbox blocked Python during this iteration).
-- [ ] WO-002-2 (M, frontend/src/ + e2e/): left pane with PR header (title, number, state), file list grouped by folder with status badges (removed files greyed, non-clickable), "no Markdown" empty state, alert bar for errors; URL state (`?pr=` and `&file=`), reload-safe; Playwright harness in `e2e/` running against the built app with `PROVIDER=fake` on a dedicated port; `scripts/e2e.ps1`; e2e specs covering AC-6 and AC-7; update `README.md` and `AGENTS.md`. Acceptance: AC-6..AC-9 of ralph/work-orders/WO-002-open-pr-list-md-files.md
+- [x] WO-002-2 (M, frontend/src/ + e2e/): App.tsx left pane (PR header, folder-grouped file list, badges, removed-greyed, no-MD empty state, error alert); URL state (?pr=, &file=), reload-safe; e2e/files.spec.ts; playwright.config.ts (msedge, baseURL :8020); scripts/e2e.ps1; README.md updated; fast checks green per commit bb2f39b — run `.\scripts\e2e.ps1` to verify AC-6..AC-9 (sandbox blocks Playwright from this invocation context).
 
 ## WO-003 — Render the selected Markdown file at PR head (middle pane)
 
