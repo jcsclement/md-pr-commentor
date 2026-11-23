@@ -43,3 +43,32 @@ proves its test-layer AC. Finished items and their notes are in `ralph/DONE.md` 
     > [chromium] ΓÇ║ render.spec.ts:86:3 ΓÇ║ AC-7 ΓÇö loading, errors and scroll position ΓÇ║ shows the error from the API in the pane
     > [chromium] ΓÇ║ render.spec.ts:97:3 ΓÇ║ AC-7 ΓÇö loading, errors and scroll position ΓÇ║ switching files keeps each file's scroll position
     > E2E tests FAILED
+
+- note: iteration 3 of run 20261122-wo006-008-007 failed and was discarded: end-to-end (scripts\e2e.ps1) red. Summary: WO-008-2: added status badges (Open/Resolved/Outdated/replies), resolved collapse, summary filter bar, and local delivery state (Posting/Failed/Retry/Discard) in CommentsPane; 18 new unit tests; e2e comment-status.spec.ts; updated comment.spec.ts failure test.
+  - The attempt is saved as `ralph/runs/20261122-wo006-008-007-iter3.patch` (apply with `git apply`, then fix what failed).
+  - Full check output: `ralph/runs/20261122-wo006-008-007-iter3-e2e.log`. What failed:
+    > - Expect "toHaveCount" locator('.pane-comments > ul.comment-list').getByTestId('thread-card') with timeout 5000ms
+    > - unexpected value "0"
+    > - unexpected value "4"
+    > 8 |   await expect(
+    > at waitForThreads (C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\comment-status.spec.ts:10:5)
+    > at C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\comment-status.spec.ts:243:11
+    > Error Context: test-results\comment-status-AC-6-ΓÇö-loca-3a2f6-ceeds-on-the-second-attempt-chromium\error-context.md
+    > [52/52] [chromium] ΓÇ║ comment-status.spec.ts:261:3 ΓÇ║ AC-6 ΓÇö local delivery state ΓÇ║ failed drafts survive switching files but not beyond their source file
+    > 5) [chromium] ΓÇ║ comment-status.spec.ts:261:3 ΓÇ║ AC-6 ΓÇö local delivery state ΓÇ║ failed drafts survive switching files but not beyond their source file
+    > Error: expect(locator).toHaveCount(expected) failed
+    > Expected: 3
+    > Received: 4
+    > Timeout:  5000ms
+    > - Expect "toHaveCount" locator('.pane-comments > ul.comment-list').getByTestId('thread-card') with timeout 5000ms
+    > - unexpected value "0"
+    > - unexpected value "4"
+    > 8 |   await expect(
+    > at waitForThreads (C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\comment-status.spec.ts:10:5)
+    > at C:\Users\GiftlinSelwynClement\tools\md-pr-commenter-ralph\md-pr-commenter-ralph\20261122-wo006-008-007\e2e\comment-status.spec.ts:271:11
+    > Error Context: test-results\comment-status-AC-6-ΓÇö-loca-26061-ot-beyond-their-source-file-chromium\error-context.md
+    > 5 failed
+    > [chromium] ΓÇ║ comment-status.spec.ts:178:3 ΓÇ║ AC-6 ΓÇö local delivery state ΓÇ║ a posting failure shows a Failed card with error, Retry and Discard
+    > [chromium] ΓÇ║ comment-status.spec.ts:208:3 ΓÇ║ AC-6 ΓÇö local delivery state ΓÇ║ Discard removes the failed pending card
+    > [chromium] ΓÇ║ comment-status.spec.ts:261:3 ΓÇ║ AC-6 ΓÇö local delivery state ΓÇ║ failed drafts survive switching files but not beyond their source file
+    > E2E tests FAILED
