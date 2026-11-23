@@ -5,7 +5,7 @@
 | **Id** | WO-005 |
 | **Status** | in-review |
 | **Branch** | `ralph/20261122-wo005` |
-| **PR** | — |
+| **PR** | Giftlin2026/md-pr-commenter#4 |
 | **Priority** | P1 |
 | **Size** | M |
 | **Source** | Product owner request in chat, 2026-11-22 (features 6, 7, 8; decisions: inline review comment on source lines, posted immediately) |
