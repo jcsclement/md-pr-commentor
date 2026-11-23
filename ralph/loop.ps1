@@ -155,6 +155,16 @@ try {
             claude -p $prompt --permission-mode acceptEdits --allowedTools $allowedTools --output-format json > $out
             $agentExit = $LASTEXITCODE
         } finally { Pop-Location }
+
+        # A usage/rate limit is not a code failure: keep the worktree as it is (no discard, no failure count) and stop.
+        $agentResult = $null
+        try { $agentResult = Get-Content $out -Raw | ConvertFrom-Json } catch { $agentResult = $null }
+        if ($agentResult -and ($agentResult.api_error_status -eq 429 -or "$($agentResult.result)" -match 'limit')) {
+            Write-Report "Usage limit: $($agentResult.result). Worktree left as is (uncommitted); rerun the same -RunId after the reset."
+            $stopReason = "usage limit ($($agentResult.result))"
+            break
+        }
+
         $summary = if (Test-Path $summaryFile) { (Get-Content $summaryFile -Raw).Trim() } elseif ($Mode -eq "plan") { "ralph: plan pass $RunId" } else { "ralph: iteration $i of $RunId (no summary written)" }
         Write-Report "Agent exit $agentExit after $([int]((Get-Date) - $started).TotalMinutes) min. Summary: $summary"
 
@@ -199,13 +209,15 @@ try {
                 # Keep the attempt as a patch so the next iteration can apply it and fix the failure, not start over.
                 $patch = Join-Path $failDir "$RunId-iter$i.patch"
                 git add -A
-                git diff --cached --binary | Out-File -FilePath $patch -Encoding ascii
+                # git writes the patch itself (a PowerShell pipe would re-encode it and can lose it).
+                git diff --cached --binary --output="$patch"
+                if ((Get-Item $patch -ErrorAction SilentlyContinue).Length -eq 0) { Remove-Item $patch -ErrorAction SilentlyContinue; $patch = "(no changes to save)" }
                 git reset -q
                 git reset -q --hard HEAD
                 git clean -q -fd
                 $excerpt = if ($failLog) { Get-FailureExcerpt $failLog } else { @() }
-                $note = @("", "- note: iteration $i of run $RunId failed and was discarded: $failReason. Summary: $summary",
-                    "  - The attempt is saved as ``ralph/runs/$RunId-iter$i.patch`` (apply with ``git apply``, then fix what failed).")
+                $note = @("", "- note: iteration $i of run $RunId failed and was discarded: $failReason. Summary: $summary")
+                if (Test-Path $patch) { $note += "  - The attempt is saved as ``ralph/runs/$(Split-Path $patch -Leaf)`` (apply with ``git apply``, then fix what failed)." }
                 if ($failLog) { $note += "  - Full check output: ``ralph/runs/$(Split-Path $failLog -Leaf)``. What failed:" }
                 $note += ($excerpt | ForEach-Object { "    > $_" })
                 Add-Content -Path $plan -Encoding utf8 -Value ($note -join "`n")
