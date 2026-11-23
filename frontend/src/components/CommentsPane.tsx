@@ -5,6 +5,7 @@ import { type CommentIn, type CommentOut, type ThreadOut } from "../api";
 import { type AnchorPreview, quotePreview } from "../markdown/anchor";
 import { renderMarkdown } from "../markdown/render";
 import type { SourceAnchor } from "../markdown/selection";
+import { OwnCommentControls, ReplyBox, type ThreadActionHandlers, ThreadActionsContext } from "./ThreadActions";
 import { groupThreads, threadRange } from "./threadUtils";
 import { applyFilter, formatRelativeTime, statusBadges, summaryCounts } from "./threadStatus";
 
@@ -42,6 +43,8 @@ export interface CommentsPaneProps {
   onResumeAutoRefresh: () => void;
   onRetry: (localId: string) => void;
   onDiscard: (localId: string) => void;
+  /** WO-007: reply, edit, delete (omit for a read-only pane). */
+  threadActions?: ThreadActionHandlers;
 }
 
 /** Deterministic initials-based avatar — no external requests. */
@@ -179,7 +182,9 @@ function ReplyCard({ reply }: { reply: ThreadOut["replies"][number] }) {
           {formatRelativeTime(reply.created_at)}
         </span>
       </div>
-      <div className="comment-body markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
+      <OwnCommentControls commentId={reply.id} body={reply.body} isOwn={reply.is_own}>
+        <div className="comment-body markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
+      </OwnCommentControls>
       <a
         className="comment-link"
         href={reply.html_url}
@@ -268,7 +273,9 @@ function ThreadCard({
         </div>
       ) : (
         <>
-          <div className="comment-body markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
+          <OwnCommentControls commentId={thread.id} body={thread.body} isOwn={thread.is_own}>
+            <div className="comment-body markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
+          </OwnCommentControls>
           {thread.replies.length > 0 && (
             <ul className="thread-replies">
               {thread.replies.map((r) => (
@@ -276,6 +283,7 @@ function ThreadCard({
               ))}
             </ul>
           )}
+          <ReplyBox threadId={thread.id} />
           {isResolved && (
             <button
               type="button"
@@ -356,6 +364,7 @@ export function CommentsPane({
   onResumeAutoRefresh,
   onRetry,
   onDiscard,
+  threadActions,
 }: CommentsPaneProps) {
   const listRef = useRef<HTMLUListElement>(null);
   const outdatedRef = useRef<HTMLDetailsElement>(null);
@@ -393,6 +402,7 @@ export function CommentsPane({
   const isEmpty = threads.length === 0 && sessionOnly.length === 0 && pendingComments.length === 0;
 
   return (
+    <ThreadActionsContext.Provider value={threadActions ?? null}>
     <aside className="pane pane-comments" aria-label="Comments">
       <div className="comments-header">
         <h2>Comments</h2>
@@ -523,5 +533,6 @@ export function CommentsPane({
         </>
       )}
     </aside>
+    </ThreadActionsContext.Provider>
   );
 }

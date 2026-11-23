@@ -269,6 +269,24 @@ export default function App() {
     [pr],
   );
 
+  // WO-007: reply / edit / delete go straight to GitHub, then the file's threads reload (no page reload).
+  const threadActions = prRef
+    ? {
+        reply: async (threadId: number, body: string) => {
+          await api.replyToThread(prRef.owner, prRef.repo, prRef.number, threadId, body);
+          await refreshThreadsAsync();
+        },
+        edit: async (commentId: number, body: string) => {
+          await api.editComment(prRef.owner, prRef.repo, prRef.number, commentId, body);
+          await refreshThreadsAsync();
+        },
+        remove: async (commentId: number) => {
+          await api.deleteComment(prRef.owner, prRef.repo, prRef.number, commentId);
+          await refreshThreadsAsync();
+        },
+      }
+    : undefined;
+
   return (
     <div className="app">
       <header className="topbar">
@@ -433,6 +451,7 @@ export default function App() {
           onResumeAutoRefresh={resumeAutoRefresh}
           onRetry={retryComment}
           onDiscard={discardComment}
+          threadActions={threadActions}
         />
       </main>
     </div>

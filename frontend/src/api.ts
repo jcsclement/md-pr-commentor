@@ -146,6 +146,20 @@ export const api = {
     request<FileOut>(
       `/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/file?path=${encodeURIComponent(path)}`,
     ),
+  replyToThread: (owner: string, repo: string, number: number, threadId: number, body: string) =>
+    request<ReplyOut>(
+      `/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments/${threadId}/replies`,
+      { method: "POST", body: JSON.stringify({ body }) },
+    ),
+  editComment: (owner: string, repo: string, number: number, commentId: number, body: string) =>
+    request<ReplyOut>(`/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments/${commentId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ body }),
+    }),
+  deleteComment: (owner: string, repo: string, number: number, commentId: number) =>
+    request<void>(`/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments/${commentId}`, {
+      method: "DELETE",
+    }),
   getThreads: (owner: string, repo: string, number: number, path: string) =>
     request<ThreadsResponse>(
       `/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments?path=${encodeURIComponent(path)}`,

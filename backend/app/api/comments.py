@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.anchoring import compose_body, compute_anchor
@@ -212,3 +213,72 @@ def list_comment_threads(owner: str, repo: str, number: int, path: str) -> Threa
     ]
     threads.sort(key=_thread_sort_key)
     return ThreadsResponse(threads=threads, status_unavailable=status_unavailable)
+
+
+# ---- WO-007: reply, edit, delete -------------------------------------------------------------------------------------
+
+
+class CommentBodyIn(BaseModel):
+    body: str = Field(max_length=65_000, description="The reply or the new comment text")
+
+    @field_validator("body")
+    @classmethod
+    def body_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Write a comment first.")
+        return v
+
+
+def _reply_out(r) -> ReplyOut:
+    return ReplyOut(
+        id=r.id,
+        author=r.author,
+        author_avatar_url=r.author_avatar_url,
+        body=r.body,
+        created_at=r.created_at,
+        updated_at=r.updated_at,
+        html_url=r.html_url,
+        is_own=r.is_own,
+    )
+
+
+def _require_own(provider, ref: PullRequestRef, comment_id: int) -> None:
+    if not provider.is_own_comment(ref, comment_id):
+        raise ProviderError(403, "not_own_comment", "You can only edit or delete your own comments.")
+
+
+@router.post(
+    "/prs/{owner}/{repo}/{number}/comments/{comment_id}/replies",
+    response_model=ReplyOut,
+    status_code=201,
+    summary="Reply in a review thread (comment_id = the thread's root comment) (WO-007)",
+)
+def reply_to_thread(owner: str, repo: str, number: int, comment_id: int, reply: CommentBodyIn) -> ReplyOut:
+    ref = PullRequestRef(owner=owner, repo=repo, number=number)
+    return _reply_out(get_provider().reply(ref, comment_id, reply.body))
+
+
+@router.patch(
+    "/prs/{owner}/{repo}/{number}/comments/{comment_id}",
+    response_model=ReplyOut,
+    summary="Edit your own review comment; 403 not_own_comment for anyone else's, without calling GitHub (WO-007)",
+)
+def edit_comment(owner: str, repo: str, number: int, comment_id: int, change: CommentBodyIn) -> ReplyOut:
+    provider = get_provider()
+    ref = PullRequestRef(owner=owner, repo=repo, number=number)
+    _require_own(provider, ref, comment_id)
+    return _reply_out(provider.update_comment(ref, comment_id, change.body))
+
+
+@router.delete(
+    "/prs/{owner}/{repo}/{number}/comments/{comment_id}",
+    status_code=204,
+    response_class=Response,
+    summary="Delete your own review comment; its replies stay, as on GitHub (WO-007)",
+)
+def delete_comment(owner: str, repo: str, number: int, comment_id: int) -> Response:
+    provider = get_provider()
+    ref = PullRequestRef(owner=owner, repo=repo, number=number)
+    _require_own(provider, ref, comment_id)
+    provider.delete_comment(ref, comment_id)
+    return Response(status_code=204)

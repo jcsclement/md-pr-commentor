@@ -51,6 +51,8 @@ _ROUTE_FILES = "/repos/{owner}/{repo}/pulls/{number}/files"
 _ROUTE_CONTENTS = "/repos/{owner}/{repo}/contents/{path}"
 _ROUTE_COMMENTS = "/repos/{owner}/{repo}/pulls/{number}/comments"
 _ROUTE_USER = "/user"
+_ROUTE_REPLY = "/repos/{owner}/{repo}/pulls/{number}/comments/{comment_id}/replies"
+_ROUTE_COMMENT = "/repos/{owner}/{repo}/pulls/comments/{comment_id}"
 
 _FILE_SIZE_LIMIT = 1_048_576  # 1 MB
 
@@ -217,6 +219,8 @@ class GitHubProvider(CodeHostProvider):
             if not page_data:
                 break
             flat.extend(page_data)
+            # Remember who wrote each comment, so edit/delete can refuse others' comments without a call (WO-007).
+            self._authors.update({c["id"]: (c.get("user") or {}).get("login", "") for c in page_data})
             if len(page_data) < 100:
                 break
             page += 1
@@ -290,6 +294,72 @@ class GitHubProvider(CodeHostProvider):
             err = body["errors"][0]
             raise ProviderError(502, "graphql_error", f"GraphQL error: {err.get('message', 'unknown')}")
         return body.get("data") or {}
+
+    @property
+    def _authors(self) -> dict[int, str]:
+        if "_author_cache" not in self.__dict__:
+            self.__dict__["_author_cache"] = {}
+        return self.__dict__["_author_cache"]
+
+    def is_own_comment(self, ref: PullRequestRef, comment_id: int) -> bool:
+        login = self._get_self_login()
+        if comment_id not in self._authors:
+            params = {"owner": ref.owner, "repo": ref.repo, "comment_id": comment_id}
+            resp = self._call("GET", _ROUTE_COMMENT, params)
+            if resp.status_code == 404:
+                raise ProviderError(404, "comment_not_found", "That comment no longer exists on GitHub.")
+            self._raise_for_status(resp)
+            self._authors[comment_id] = (resp.json().get("user") or {}).get("login", "")
+        return self._authors[comment_id] == login
+
+    def reply(self, ref: PullRequestRef, comment_id: int, body: str) -> CommentReply:
+        params = {"owner": ref.owner, "repo": ref.repo, "number": ref.number, "comment_id": comment_id}
+        resp = self._call("POST", _ROUTE_REPLY, params, json={"body": body})
+        self._comment_errors(resp, ok=201)
+        return self._as_reply(resp.json())
+
+    def update_comment(self, ref: PullRequestRef, comment_id: int, body: str) -> CommentReply:
+        params = {"owner": ref.owner, "repo": ref.repo, "comment_id": comment_id}
+        resp = self._call("PATCH", _ROUTE_COMMENT, params, json={"body": body})
+        self._comment_errors(resp, ok=200)
+        return self._as_reply(resp.json())
+
+    def delete_comment(self, ref: PullRequestRef, comment_id: int) -> None:
+        params = {"owner": ref.owner, "repo": ref.repo, "comment_id": comment_id}
+        resp = self._call("DELETE", _ROUTE_COMMENT, params)
+        self._comment_errors(resp, ok=204)
+        self._authors.pop(comment_id, None)
+
+    def _call(self, method: str, route: str, params: dict[str, object], **kwargs) -> httpx.Response:
+        try:
+            return self._request(method, route, params, **kwargs)
+        except httpx.RequestError as exc:
+            raise ProviderError(502, "github_unreachable", f"Could not reach GitHub: {type(exc).__name__}.") from exc
+
+    def _comment_errors(self, resp: httpx.Response, ok: int) -> None:
+        if resp.status_code == ok:
+            return
+        if resp.status_code == 404:
+            raise ProviderError(404, "comment_not_found", "That comment no longer exists on GitHub.")
+        if resp.status_code == 422:
+            message = resp.json().get("message", "Validation failed") if resp.content else "Validation failed"
+            raise ProviderError(422, "github_rejected", f"GitHub rejected the change: {message}")
+        self._raise_for_status(resp)
+
+    def _as_reply(self, data: dict) -> CommentReply:
+        user = data.get("user") or {}
+        login = user.get("login", "")
+        self._authors[data["id"]] = login
+        return CommentReply(
+            id=data["id"],
+            author=login,
+            author_avatar_url=user.get("avatar_url", ""),
+            body=data.get("body", ""),
+            created_at=data.get("created_at", ""),
+            updated_at=data.get("updated_at", ""),
+            html_url=data.get("html_url", ""),
+            is_own=login == self._get_self_login(),
+        )
 
     def _get_self_login(self) -> str:
         if not hasattr(self, "_self_login"):

@@ -167,3 +167,21 @@ class ThreadStatus:
     outdated: bool
     replies: int
     last_activity: str | None  # ISO-8601 datetime of the latest comment's updatedAt
+
+    # ---- WO-007: reply, edit, delete ------------------------------------------------------------------------------
+
+    @abstractmethod
+    def is_own_comment(self, ref: PullRequestRef, comment_id: int) -> bool:
+        """Whether the token's user wrote this review comment. 404 'comment_not_found' if it doesn't exist."""
+
+    @abstractmethod
+    def reply(self, ref: PullRequestRef, comment_id: int, body: str) -> CommentReply:
+        """Reply in the thread whose root comment is comment_id."""
+
+    @abstractmethod
+    def update_comment(self, ref: PullRequestRef, comment_id: int, body: str) -> CommentReply:
+        """Replace the body of a review comment."""
+
+    @abstractmethod
+    def delete_comment(self, ref: PullRequestRef, comment_id: int) -> None:
+        """Delete a review comment (its replies stay, as on GitHub)."""
