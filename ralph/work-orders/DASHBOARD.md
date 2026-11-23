@@ -1,6 +1,6 @@
 # Work order dashboard
 
-Generated 2026-11-23 20:32 UTC by `scripts/wo_dashboard.py` (offline: work order files only). Do not edit by hand; re-run `.\scripts\wo-dashboard.ps1`. Source of truth for the mapping: each work order's **Branch** and **PR** rows.
+Generated 2026-11-23 21:11 UTC by `scripts/wo_dashboard.py`. Do not edit by hand; re-run `.\scripts\wo-dashboard.ps1`. Source of truth for the mapping: each work order's **Branch** and **PR** rows.
 
 **8 in-review** · 8 work orders
 
@@ -21,14 +21,14 @@ Generated 2026-11-23 20:32 UTC by `scripts/wo_dashboard.py` (offline: work order
 
 | WO | Branch | Ahead of main | Last commit | PR | PR state | Review | CI | Lead time |
 |---|---|---|---|---|---|---|---|---|
-| WO-001 | `main` | — | — | — | — | — | — | 1 d open |
-| WO-002 | `ralph/plan-20261122` | — | — | [#1](https://github.com/Giftlin2026/md-pr-commenter/pull/1) | — | — | — | 1 d open |
-| WO-003 | `ralph/20261122-wo003` | — | — | [#3](https://github.com/Giftlin2026/md-pr-commenter/pull/3) | — | — | — | 1 d open |
-| WO-004 | `ralph/20261122-wo003` | — | — | [#3](https://github.com/Giftlin2026/md-pr-commenter/pull/3) | — | — | — | 1 d open |
-| WO-005 | `ralph/20261122-wo005` | — | — | [#4](https://github.com/Giftlin2026/md-pr-commenter/pull/4) | — | — | — | 1 d open |
-| WO-006 | `ralph/20261122-wo006-008-007` | — | — | — | — | — | — | 1 d open |
-| WO-007 | `ralph/20261122-wo006-008-007` | — | — | — | — | — | — | 1 d open |
-| WO-008 | `ralph/20261122-wo006-008-007` | — | — | — | — | — | — | 1 d open |
+| WO-001 | `main` | 0 | 2026-11-23 f19998a Ralph: cut the context each iteration spends (permissions, prompt, AGENTS.md) | — | — | — | — | 1 d open |
+| WO-002 | `ralph/plan-20261122` | 0 | 2026-11-22 377a1b9 Record PR #1 for WO-002 in the work order mapping | [#1](https://github.com/Giftlin2026/md-pr-commenter/pull/1) | merged | — | no checks | 1 d (merged) |
+| WO-003 | `ralph/20261122-wo003` | 0 | 2026-11-22 fc2650f Record PR #3 for WO-003 and WO-004 in the work order mapping | [#3](https://github.com/Giftlin2026/md-pr-commenter/pull/3) | merged | — | no checks | 1 d (merged) |
+| WO-004 | `ralph/20261122-wo003` | 0 | 2026-11-22 fc2650f Record PR #3 for WO-003 and WO-004 in the work order mapping | [#3](https://github.com/Giftlin2026/md-pr-commenter/pull/3) | merged | — | no checks | 1 d (merged) |
+| WO-005 | `ralph/20261122-wo005` | 0 | 2026-11-22 14d3399 Record PR #4 for WO-005 in the work order mapping | [#4](https://github.com/Giftlin2026/md-pr-commenter/pull/4) | merged | — | no checks | 1 d (merged) |
+| WO-006 | `ralph/20261122-wo006-008-007` | 13 | 2026-11-23 5370aac WO-007: reply to review threads, edit and delete your own comments | [#5](https://github.com/Giftlin2026/md-pr-commenter/pull/5) | open | — | no checks | 1 d open |
+| WO-007 | `ralph/20261122-wo006-008-007` | 13 | 2026-11-23 5370aac WO-007: reply to review threads, edit and delete your own comments | [#5](https://github.com/Giftlin2026/md-pr-commenter/pull/5) | open | — | no checks | 1 d open |
+| WO-008 | `ralph/20261122-wo006-008-007` | 13 | 2026-11-23 5370aac WO-007: reply to review threads, edit and delete your own comments | [#5](https://github.com/Giftlin2026/md-pr-commenter/pull/5) | open | — | no checks | 1 d open |
 
 ## Factory metrics
 
@@ -37,6 +37,3 @@ No Ralph metrics ledger yet (`ralph/metrics/ledger.jsonl`, written by the loop d
 ## Mapping and consistency checks
 
 - **WO-001**: in review but no PR
-- **WO-006**: in review but no PR
-- **WO-007**: in review but no PR
-- **WO-008**: in review but no PR

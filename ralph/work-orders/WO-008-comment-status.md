@@ -5,7 +5,7 @@
 | **Id** | WO-008 |
 | **Status** | in-review |
 | **Branch** | `ralph/20261122-wo006-008-007` |
-| **PR** | — |
+| **PR** | Giftlin2026/md-pr-commenter#5 |
 | **Priority** | P2 |
 | **Size** | M |
 | **Source** | Product owner request in chat, 2026-11-22 ("add a work order to show the status of the comments as well on the right"); design answers below |

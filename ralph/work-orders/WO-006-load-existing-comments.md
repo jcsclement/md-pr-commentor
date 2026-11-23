@@ -5,7 +5,7 @@
 | **Id** | WO-006 |
 | **Status** | in-review |
 | **Branch** | `ralph/20261122-wo006-008-007` |
-| **PR** | — |
+| **PR** | Giftlin2026/md-pr-commenter#5 |
 | **Priority** | P2 |
 | **Size** | M |
 | **Source** | Setup session design question, 2026-11-22 (product owner chose: load existing .md comments) |
