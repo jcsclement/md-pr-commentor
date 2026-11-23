@@ -1,0 +1,9 @@
+{
+  "number": 9,
+  "title": "Rewrite the big reference",
+  "state": "open",
+  "author": "carol",
+  "base_sha": "abc0005000000000000000000000000000000000",
+  "head_sha": "abc0006000000000000000000000000000000000",
+  "html_url": "https://github.com/octo/handbook/pull/9"
+}

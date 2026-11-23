@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import quote
 
 import httpx
 
@@ -14,6 +15,9 @@ _PR_URL = re.compile(r"^https?://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)(?:[/
 
 _ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"
 _ROUTE_FILES = "/repos/{owner}/{repo}/pulls/{number}/files"
+_ROUTE_CONTENTS = "/repos/{owner}/{repo}/contents/{path}"
+
+_FILE_SIZE_LIMIT = 1_048_576  # 1 MB
 
 
 class GitHubProvider(CodeHostProvider):
@@ -90,6 +94,42 @@ class GitHubProvider(CodeHostProvider):
             page += 1
         return files, len(files) >= 3000
 
+    def get_file(self, ref: PullRequestRef, path: str, sha: str) -> str:
+        path_params = {"owner": ref.owner, "repo": ref.repo, "path": path}
+        try:
+            resp = self._request(
+                "GET",
+                _ROUTE_CONTENTS,
+                path_params,
+                extra_headers={"Accept": "application/vnd.github.raw+json"},
+                params={"ref": sha},
+            )
+        except httpx.RequestError as exc:
+            raise ProviderError(502, "github_unreachable", f"Could not reach GitHub: {type(exc).__name__}.") from exc
+        if resp.status_code == 404:
+            raise ProviderError(404, "file_not_found", f"File '{path}' not found at the given commit.")
+        self._raise_for_status(resp)
+        if len(resp.content) > _FILE_SIZE_LIMIT:
+            raise ProviderError(413, "file_too_large", "File exceeds the 1 MB limit and cannot be rendered.")
+        return resp.text
+
+    def get_raw(self, ref: PullRequestRef, path: str, sha: str) -> bytes:
+        path_params = {"owner": ref.owner, "repo": ref.repo, "path": quote(path, safe="/")}
+        try:
+            resp = self._request(
+                "GET",
+                _ROUTE_CONTENTS,
+                path_params,
+                extra_headers={"Accept": "application/vnd.github.raw+json"},
+                params={"ref": sha},
+            )
+        except httpx.RequestError as exc:
+            raise ProviderError(502, "github_unreachable", f"Could not reach GitHub: {type(exc).__name__}.") from exc
+        if resp.status_code == 404:
+            raise ProviderError(404, "file_not_found", f"File '{path}' not found at the given commit.")
+        self._raise_for_status(resp)
+        return resp.content
+
     def _raise_for_status(self, resp: httpx.Response) -> None:
         if resp.status_code == 200:
             return
@@ -107,7 +147,14 @@ class GitHubProvider(CodeHostProvider):
             raise ProviderError(404, "pr_not_found", "Pull request not found or the token can't see it.")
         raise ProviderError(502, "github_unreachable", f"Unexpected GitHub response: {resp.status_code}.")
 
-    def _request(self, method: str, route: str, path_params: dict[str, object], **kwargs) -> httpx.Response:
+    def _request(
+        self,
+        method: str,
+        route: str,
+        path_params: dict[str, object],
+        extra_headers: dict | None = None,
+        **kwargs,
+    ) -> httpx.Response:
         """Call the GitHub REST API. ``route`` is the template recorded by observability; it is filled in here."""
         if not self._token:
             raise ProviderError(503, "token_missing", "GITHUB_TOKEN is not set in backend/.env.")
@@ -117,6 +164,8 @@ class GitHubProvider(CodeHostProvider):
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
         }
+        if extra_headers:
+            headers.update(extra_headers)
         with record_call(self.name, method, route) as rec:
             with httpx.Client(timeout=20, transport=self._transport) as client:
                 resp = client.request(method, url, headers=headers, **kwargs)

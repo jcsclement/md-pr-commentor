@@ -1,7 +1,10 @@
 # End-to-end suite: builds the frontend, starts the backend with PROVIDER=fake on :8020,
 # runs the Playwright suite in e2e/, then exits non-zero on any failure.
-param([switch]$SkipBuild)
+#   .\scripts\e2e.ps1 -Watch                 visible browser, slowed down, videos in e2e\test-results
+#   .\scripts\e2e.ps1 -Watch -Grep "AC-6"    only tests whose title matches
+param([switch]$SkipBuild, [switch]$Watch, [string]$Grep = "", [int]$SlowMo = 500)
 $ErrorActionPreference = "Continue"
+if ($Watch) { $env:E2E_HEADED = "1"; $env:E2E_SLOWMO = "$SlowMo"; $env:E2E_VIDEO = "1" }
 $root = Split-Path -Parent $PSScriptRoot
 $py = "$root\backend\.venv\Scripts\python.exe"
 
@@ -76,7 +79,7 @@ try {
     & "$root\frontend\node_modules\.bin\tsc.cmd" -p "$root\e2e\tsconfig.json" --noEmit
     if ($LASTEXITCODE -ne 0) { Write-Host "e2e specs don't type-check" -ForegroundColor Red; exit 1 }
     Push-Location "$root\e2e"
-    npx playwright test
+    if ($Grep) { npx playwright test --grep "$Grep" } else { npx playwright test }
     $e2eExit = $LASTEXITCODE
     Pop-Location
 } finally {

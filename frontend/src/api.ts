@@ -27,6 +27,15 @@ export interface PrOut {
   truncated: boolean;
 }
 
+export interface FileOut {
+  path: string;
+  sha: string;
+  text: string;
+  changed_lines: number[];
+  commentable_lines: number[];
+  has_patch: boolean;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -57,4 +66,8 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 export const api = {
   health: () => request<Health>("/api/health"),
   getPr: (url: string) => request<PrOut>(`/api/prs?url=${encodeURIComponent(url)}`),
+  getFile: (owner: string, repo: string, number: number, path: string) =>
+    request<FileOut>(
+      `/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/file?path=${encodeURIComponent(path)}`,
+    ),
 };
