@@ -13,6 +13,8 @@ from .base import (
     ChangedFile,
     CodeHostProvider,
     CommentAnchor,
+    CommentReply,
+    CommentThread,
     ProviderError,
     PullRequest,
     PullRequestRef,
@@ -25,6 +27,7 @@ _ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"
 _ROUTE_FILES = "/repos/{owner}/{repo}/pulls/{number}/files"
 _ROUTE_CONTENTS = "/repos/{owner}/{repo}/contents/{path}"
 _ROUTE_COMMENTS = "/repos/{owner}/{repo}/pulls/{number}/comments"
+_ROUTE_USER = "/user"
 
 _FILE_SIZE_LIMIT = 1_048_576  # 1 MB
 
@@ -174,6 +177,40 @@ class GitHubProvider(CodeHostProvider):
             self._raise_for_status(resp)
         return _review_comment(resp.json())
 
+    def list_comments(self, ref: PullRequestRef) -> list[CommentThread]:
+        self_login = self._get_self_login()
+        path_params = {"owner": ref.owner, "repo": ref.repo, "number": ref.number}
+        flat: list[dict] = []
+        page = 1
+        while True:
+            try:
+                resp = self._request("GET", _ROUTE_COMMENTS, path_params, params={"per_page": 100, "page": page})
+            except httpx.RequestError as exc:
+                raise ProviderError(
+                    502, "github_unreachable", f"Could not reach GitHub: {type(exc).__name__}."
+                ) from exc
+            self._raise_for_status(resp)
+            page_data = resp.json()
+            if not page_data:
+                break
+            flat.extend(page_data)
+            if len(page_data) < 100:
+                break
+            page += 1
+        return _build_threads(flat, self_login)
+
+    def _get_self_login(self) -> str:
+        if not hasattr(self, "_self_login"):
+            try:
+                resp = self._request("GET", _ROUTE_USER, {})
+            except httpx.RequestError as exc:
+                raise ProviderError(
+                    502, "github_unreachable", f"Could not reach GitHub: {type(exc).__name__}."
+                ) from exc
+            self._raise_for_status(resp)
+            self._self_login: str = resp.json()["login"]
+        return self._self_login
+
     def _raise_for_status(self, resp: httpx.Response) -> None:
         if resp.status_code == 200:
             return
@@ -223,6 +260,57 @@ class GitHubProvider(CodeHostProvider):
             remaining = resp.headers.get("x-ratelimit-remaining")
             rec.rate_limit_remaining = int(remaining) if remaining and remaining.isdigit() else None
         return resp
+
+
+def _build_threads(flat: list[dict], self_login: str) -> list[CommentThread]:
+    """Build a list of CommentThread from the flat GitHub comment list (two-pass: roots, then replies)."""
+    roots: dict[int, CommentThread] = {}
+    for c in flat:
+        if c.get("in_reply_to_id") is not None:
+            continue
+        line = c.get("line")
+        original_line = c.get("original_line")
+        # GitHub marks a comment outdated when its diff position is gone (position is None).
+        outdated = c.get("position") is None and c.get("original_position") is not None
+        user = c.get("user") or {}
+        roots[c["id"]] = CommentThread(
+            id=c["id"],
+            path=c.get("path", ""),
+            subject_type=c.get("subject_type") or ("line" if line is not None else "file"),
+            start_line=c.get("start_line"),
+            line=line,
+            original_line=original_line,
+            outdated=outdated,
+            author=user.get("login", ""),
+            author_avatar_url=user.get("avatar_url", ""),
+            body=c.get("body", ""),
+            created_at=c.get("created_at", ""),
+            updated_at=c.get("updated_at", ""),
+            html_url=c.get("html_url", ""),
+            is_own=user.get("login", "") == self_login,
+            replies=[],
+        )
+    for c in flat:
+        reply_to = c.get("in_reply_to_id")
+        if reply_to is None:
+            continue
+        parent = roots.get(reply_to)
+        if parent is None:
+            continue
+        user = c.get("user") or {}
+        parent.replies.append(
+            CommentReply(
+                id=c["id"],
+                author=user.get("login", ""),
+                author_avatar_url=user.get("avatar_url", ""),
+                body=c.get("body", ""),
+                created_at=c.get("created_at", ""),
+                updated_at=c.get("updated_at", ""),
+                html_url=c.get("html_url", ""),
+                is_own=user.get("login", "") == self_login,
+            )
+        )
+    return list(roots.values())
 
 
 _PERMISSION_NAMES = {

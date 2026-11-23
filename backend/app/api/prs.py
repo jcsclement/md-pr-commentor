@@ -27,6 +27,7 @@ class ChangedFileOut(BaseModel):
     status: str
     additions: int
     deletions: int
+    comment_count: int
 
 
 class PROut(BaseModel):
@@ -56,6 +57,11 @@ def get_prs(url: str) -> PROut:
     ref = provider.parse_url(url)
     pr = provider.get_pull_request(ref)
     files, truncated = provider.list_changed_files(ref)
+    # One call for all comment threads; count root threads per path for the badge.
+    all_threads = provider.list_comments(ref)
+    counts: dict[str, int] = {}
+    for thread in all_threads:
+        counts[thread.path] = counts.get(thread.path, 0) + 1
     md_files = [
         ChangedFileOut(
             path=f.path,
@@ -63,6 +69,7 @@ def get_prs(url: str) -> PROut:
             status=f.status,
             additions=f.additions,
             deletions=f.deletions,
+            comment_count=counts.get(f.path, 0),
         )
         for f in files
         if _is_markdown(f.path)

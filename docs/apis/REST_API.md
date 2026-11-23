@@ -13,6 +13,7 @@ Errors use one envelope: `{"error": {"code": "...", "message": "..."}}`.
 | `GET` | `/api/observability/calls` | Recent recorded calls, newest first |
 | `GET` | `/api/prs` | Load a PR and list its changed Markdown files |
 | `POST` | `/api/prs/{owner}/{repo}/{number}/comments` | Post a review comment on selected source lines (line comment inside the diff, file-level outside) |
+| `GET` | `/api/prs/{owner}/{repo}/{number}/comments` | List existing review comment threads on a Markdown file (WO-006, AC-2) |
 | `GET` | `/api/prs/{owner}/{repo}/{number}/file` | Fetch a Markdown file at the PR's head commit |
 | `GET` | `/api/prs/{owner}/{repo}/{number}/raw` | An image from the repository at the PR's head commit (relative images in Markdown; private repos too) |
 
@@ -60,6 +61,21 @@ Post a review comment on selected source lines (line comment inside the diff, fi
 Request body: `CommentIn`
 
 - **201** Successful Response: `CommentOut`
+
+- **422** Validation Error: `HTTPValidationError`
+
+### `GET /api/prs/{owner}/{repo}/{number}/comments`
+
+List existing review comment threads on a Markdown file (WO-006, AC-2)
+
+| Parameter | In | Type | Required |
+|---|---|---|---|
+| `owner` | path | string | True |
+| `repo` | path | string | True |
+| `number` | path | integer | True |
+| `path` | query | string | True |
+
+- **200** Successful Response: `list[ThreadOut]`
 
 - **422** Validation Error: `HTTPValidationError`
 
@@ -125,6 +141,7 @@ An image from the repository at the PR's head commit (relative images in Markdow
 | `status` | string | True |
 | `additions` | integer | True |
 | `deletions` | integer | True |
+| `comment_count` | integer | True |
 
 ### CommentIn
 
@@ -197,6 +214,39 @@ An image from the repository at the PR's head commit (relative images in Markdow
 | `html_url` | string | True |
 | `markdown_files` | list[ChangedFileOut] | True |
 | `truncated` | boolean | True |
+
+### ReplyOut
+
+| Field | Type | Required |
+|---|---|---|
+| `id` | integer | True |
+| `author` | string | True |
+| `author_avatar_url` | string | True |
+| `body` | string | True |
+| `created_at` | string | True |
+| `updated_at` | string | True |
+| `html_url` | string | True |
+| `is_own` | boolean | True |
+
+### ThreadOut
+
+| Field | Type | Required |
+|---|---|---|
+| `id` | integer | True |
+| `path` | string | True |
+| `subject_type` | string | True |
+| `start_line` | integer | null | True |
+| `line` | integer | null | True |
+| `original_line` | integer | null | True |
+| `outdated` | boolean | True |
+| `author` | string | True |
+| `author_avatar_url` | string | True |
+| `body` | string | True |
+| `created_at` | string | True |
+| `updated_at` | string | True |
+| `html_url` | string | True |
+| `is_own` | boolean | True |
+| `replies` | list[ReplyOut] | True |
 
 ### ValidationError
 

@@ -1,4 +1,4 @@
-"""Post a review comment on a selection in a Markdown file — POST /api/prs/{owner}/{repo}/{number}/comments (WO-005)."""
+"""Review comment endpoints: POST (create) and GET (list threads) — WO-005 and WO-006."""
 
 from __future__ import annotations
 
@@ -56,6 +56,35 @@ class CommentOut(BaseModel):
     kind: Literal["text", "image"]
 
 
+class ReplyOut(BaseModel):
+    id: int
+    author: str
+    author_avatar_url: str
+    body: str
+    created_at: str
+    updated_at: str
+    html_url: str
+    is_own: bool
+
+
+class ThreadOut(BaseModel):
+    id: int
+    path: str
+    subject_type: Literal["line", "file"]
+    start_line: int | None
+    line: int | None
+    original_line: int | None
+    outdated: bool
+    author: str
+    author_avatar_url: str
+    body: str
+    created_at: str
+    updated_at: str
+    html_url: str
+    is_own: bool
+    replies: list[ReplyOut]
+
+
 @router.post(
     "/prs/{owner}/{repo}/{number}/comments",
     response_model=CommentOut,
@@ -96,3 +125,61 @@ def create_comment(owner: str, repo: str, number: int, comment: CommentIn) -> Co
         quote=comment.quote,
         kind=comment.kind,
     )
+
+
+def _thread_sort_key(t: ThreadOut) -> tuple:
+    """file-level first (0), then active line threads (1), outdated last (2); within group sort by line."""
+    if t.subject_type == "file":
+        priority = 0
+    elif t.outdated:
+        priority = 2
+    else:
+        priority = 1
+    line = t.line if t.line is not None else (t.original_line or 0)
+    return (priority, line)
+
+
+@router.get(
+    "/prs/{owner}/{repo}/{number}/comments",
+    response_model=list[ThreadOut],
+    summary="List existing review comment threads on a Markdown file (WO-006, AC-2)",
+)
+def list_comment_threads(owner: str, repo: str, number: int, path: str) -> list[ThreadOut]:
+    provider = get_provider()
+    ref = PullRequestRef(owner=owner, repo=repo, number=number)
+    all_threads = provider.list_comments(ref)
+    threads = [
+        ThreadOut(
+            id=t.id,
+            path=t.path,
+            subject_type="file" if t.subject_type == "file" else "line",
+            start_line=t.start_line,
+            line=t.line,
+            original_line=t.original_line,
+            outdated=t.outdated,
+            author=t.author,
+            author_avatar_url=t.author_avatar_url,
+            body=t.body,
+            created_at=t.created_at,
+            updated_at=t.updated_at,
+            html_url=t.html_url,
+            is_own=t.is_own,
+            replies=[
+                ReplyOut(
+                    id=r.id,
+                    author=r.author,
+                    author_avatar_url=r.author_avatar_url,
+                    body=r.body,
+                    created_at=r.created_at,
+                    updated_at=r.updated_at,
+                    html_url=r.html_url,
+                    is_own=r.is_own,
+                )
+                for r in t.replies
+            ],
+        )
+        for t in all_threads
+        if t.path == path
+    ]
+    threads.sort(key=_thread_sort_key)
+    return threads

@@ -15,12 +15,13 @@ from .base import (
     ChangedFile,
     CodeHostProvider,
     CommentAnchor,
+    CommentThread,
     ProviderError,
     PullRequest,
     PullRequestRef,
     ReviewComment,
 )
-from .github import GitHubProvider  # parse_url reuse only
+from .github import GitHubProvider, _build_threads  # parse_url reuse only
 
 _FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -36,6 +37,13 @@ _FILE_CONTENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
     ("octo", "handbook", 7): "pr_7_file_content.json",
     ("octo", "handbook", 8): None,
     ("octo", "handbook", 9): "pr_9_file_content.json",
+}
+
+# Maps (owner, repo, number) → flat comments fixture or None (None = no existing comments)
+_COMMENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
+    ("octo", "handbook", 7): "pr_7_comments.json",
+    ("octo", "handbook", 8): None,
+    ("octo", "handbook", 9): None,
 }
 
 _ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"
@@ -150,3 +158,41 @@ class FakeProvider(CodeHostProvider):
             comments.append((key, head_sha, comment))
             rec.status = 201
             return comment
+
+    def list_comments(self, ref: PullRequestRef) -> list[CommentThread]:
+        """Return threads built from fixture + in-memory comments created by create_comment."""
+        key = (ref.owner, ref.repo, ref.number)
+        with record_call(self.name, "GET", _ROUTE_COMMENTS) as rec:
+            if key not in _PR_FIXTURES:
+                rec.status = 404
+                raise ProviderError(404, "pr_not_found", "Pull request not found or the token can't see it.")
+            fixture_file = _COMMENT_FIXTURES.get(key)
+            flat: list[dict] = _load_json(fixture_file) if fixture_file else []
+            rec.status = 200
+
+        # Append any comments created via create_comment in this session.
+        in_memory: list[tuple] = self.__dict__.get("_comments", [])
+        for mem_key, _sha, rc in in_memory:
+            if mem_key != key:
+                continue
+            line = rc.line
+            flat.append(
+                {
+                    "id": rc.id,
+                    "in_reply_to_id": None,
+                    "user": {"login": rc.author, "avatar_url": ""},
+                    "body": rc.body,
+                    "created_at": rc.created_at,
+                    "updated_at": rc.created_at,
+                    "html_url": rc.html_url,
+                    "path": rc.path,
+                    "subject_type": rc.subject_type,
+                    "start_line": rc.start_line,
+                    "line": line,
+                    "original_line": line,
+                    "position": line,
+                    "original_position": line,
+                }
+            )
+
+        return _build_threads(flat, _FAKE_USER)

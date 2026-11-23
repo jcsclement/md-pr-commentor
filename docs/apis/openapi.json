@@ -97,6 +97,10 @@
             "title": "Additions",
             "type": "integer"
           },
+          "comment_count": {
+            "title": "Comment Count",
+            "type": "integer"
+          },
           "deletions": {
             "title": "Deletions",
             "type": "integer"
@@ -126,7 +130,8 @@
           "previous_path",
           "status",
           "additions",
-          "deletions"
+          "deletions",
+          "comment_count"
         ],
         "title": "ChangedFileOut",
         "type": "object"
@@ -436,6 +441,165 @@
         "title": "PROut",
         "type": "object"
       },
+      "ReplyOut": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "author_avatar_url": {
+            "title": "Author Avatar Url",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "html_url": {
+            "title": "Html Url",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_own": {
+            "title": "Is Own",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "author_avatar_url",
+          "body",
+          "created_at",
+          "updated_at",
+          "html_url",
+          "is_own"
+        ],
+        "title": "ReplyOut",
+        "type": "object"
+      },
+      "ThreadOut": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "author_avatar_url": {
+            "title": "Author Avatar Url",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "html_url": {
+            "title": "Html Url",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_own": {
+            "title": "Is Own",
+            "type": "boolean"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "original_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Line"
+          },
+          "outdated": {
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "replies": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyOut"
+            },
+            "title": "Replies",
+            "type": "array"
+          },
+          "start_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Line"
+          },
+          "subject_type": {
+            "enum": [
+              "line",
+              "file"
+            ],
+            "title": "Subject Type",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "subject_type",
+          "start_line",
+          "line",
+          "original_line",
+          "outdated",
+          "author",
+          "author_avatar_url",
+          "body",
+          "created_at",
+          "updated_at",
+          "html_url",
+          "is_own",
+          "replies"
+        ],
+        "title": "ThreadOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -618,6 +782,77 @@
       }
     },
     "/api/prs/{owner}/{repo}/{number}/comments": {
+      "get": {
+        "operationId": "list_comment_threads_api_prs__owner___repo___number__comments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "title": "Repo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ThreadOut"
+                  },
+                  "title": "Response List Comment Threads Api Prs  Owner   Repo   Number  Comments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List existing review comment threads on a Markdown file (WO-006, AC-2)",
+        "tags": [
+          "comments"
+        ]
+      },
       "post": {
         "operationId": "create_comment_api_prs__owner___repo___number__comments_post",
         "parameters": [

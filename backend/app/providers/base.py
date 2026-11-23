@@ -83,6 +83,37 @@ class ReviewComment:
     subject_type: str  # "line" | "file"
 
 
+@dataclass(frozen=True)
+class CommentReply:
+    id: int
+    author: str
+    author_avatar_url: str
+    body: str
+    created_at: str
+    updated_at: str
+    html_url: str
+    is_own: bool
+
+
+@dataclass
+class CommentThread:
+    id: int
+    path: str
+    subject_type: str  # "line" | "file"
+    start_line: int | None  # current position start (None when outdated)
+    line: int | None  # current position end (None when outdated)
+    original_line: int | None  # original end position (set for outdated threads)
+    outdated: bool
+    author: str
+    author_avatar_url: str
+    body: str
+    created_at: str
+    updated_at: str
+    html_url: str
+    is_own: bool
+    replies: list[CommentReply]
+
+
 class CodeHostProvider(ABC):
     #: short provider name, used in observability records ("github", "fake", ...)
     name: str
@@ -115,3 +146,7 @@ class CodeHostProvider(ABC):
         self, ref: PullRequestRef, path: str, head_sha: str, anchor: CommentAnchor, body: str
     ) -> ReviewComment:
         """Post a review comment on the PR at head_sha (WO-005)."""
+
+    @abstractmethod
+    def list_comments(self, ref: PullRequestRef) -> list[CommentThread]:
+        """Return all review comment threads on the PR across all files (WO-006)."""
