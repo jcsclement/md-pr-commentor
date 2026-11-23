@@ -45,6 +45,10 @@ export interface CommentIn {
   kind: "text" | "image";
   body: string;
   head_sha: string;
+  /** 1-based inclusive start column in Unicode code points (WO-009). */
+  start_col?: number;
+  /** 1-based exclusive end column in Unicode code points (WO-009). */
+  end_col?: number;
 }
 
 export interface CommentOut {
@@ -65,6 +69,11 @@ export interface CommentOut {
   kind: "text" | "image";
 }
 
+export interface WordRangeOut {
+  start: [number, number];
+  end: [number, number];
+}
+
 export interface ReplyOut {
   id: number;
   author: string;
@@ -74,6 +83,7 @@ export interface ReplyOut {
   updated_at: string;
   html_url: string;
   is_own: boolean;
+  range?: WordRangeOut | null;
 }
 
 export interface ThreadStatusOut {
@@ -100,6 +110,7 @@ export interface ThreadOut {
   is_own: boolean;
   replies: ReplyOut[];
   status?: ThreadStatusOut | null;
+  range?: WordRangeOut | null;
 }
 
 export interface ThreadsResponse {

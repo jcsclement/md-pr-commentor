@@ -193,7 +193,7 @@ export default function App() {
 
   const onCompose = useCallback(
     (anchor: SourceAnchor) =>
-      setDraft({ anchor, preview: previewAnchor(anchor.start, anchor.end, loadedFile?.commentable_lines ?? []) }),
+      setDraft({ anchor, preview: previewAnchor(anchor.start, anchor.end, loadedFile?.commentable_lines ?? [], anchor.startCol, anchor.endCol) }),
     [loadedFile],
   );
 
@@ -209,6 +209,8 @@ export default function App() {
       kind: draft.anchor.kind,
       body,
       head_sha: loadedFile.sha,
+      start_col: draft.anchor.startCol,
+      end_col: draft.anchor.endCol,
     };
     setPendingComments((prev) => [
       ...prev,
@@ -419,6 +421,7 @@ export default function App() {
             onOpenFile={onFileSelect}
             onFileLoaded={setLoadedFile}
             onCompose={onCompose}
+            composing={!!draft}
             commented={commentedRanges}
             focus={focus}
             onCommentedBlockClick={(id) => {

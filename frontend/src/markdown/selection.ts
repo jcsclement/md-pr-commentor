@@ -9,17 +9,21 @@ export interface SourceAnchor {
   end: number;
   quote: string;
   kind: "text" | "image";
+  /** 1-based Unicode code-point column, inclusive (WO-009). */
+  startCol?: number;
+  /** 1-based Unicode code-point column, exclusive (WO-009). */
+  endCol?: number;
 }
 
 const SYNTAX = /[\\`*_~#>|[\]()!<]/;
 
-function blockOf(node: Node | null, root: Element): Element | null {
+export function blockOf(node: Node | null, root: Element): Element | null {
   const el = node instanceof Element ? node : (node?.parentElement ?? null);
   const block = el?.closest("[data-line-start]") ?? null;
   return block && root.contains(block) ? block : null;
 }
 
-function rangeOf(block: Element): [number, number] {
+export function rangeOf(block: Element): [number, number] {
   return [Number(block.getAttribute("data-line-start")), Number(block.getAttribute("data-line-end"))];
 }
 

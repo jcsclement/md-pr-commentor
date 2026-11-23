@@ -6,6 +6,7 @@ import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState 
 import { api, ApiError, type FileOut } from "../api";
 import { type LinkContext, renderMarkdown } from "../markdown/render";
 import { anchorFromImage, anchorFromSelection, type SourceAnchor } from "../markdown/selection";
+import { selectionToWordRange, setPendingHighlight } from "../markdown/wordRange";
 
 export interface CommentedRange {
   id: number;
@@ -38,10 +39,12 @@ export interface DocumentPaneProps {
   focus?: FocusRange | null;
   /** Called when a highlighted block is clicked. */
   onCommentedBlockClick?: (commentId: number) => void;
+  /** True while a draft comment is open; clears the pending word highlight when it becomes false. */
+  composing?: boolean;
 }
 
 type State = { kind: "idle" } | { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; file: FileOut };
-type Fab = { anchor: SourceAnchor; top: number; left: number } | null;
+type Fab = { anchor: SourceAnchor; top: number; left: number; domRange: Range | null } | null;
 
 const scrollKey = (owner: string, repo: string, number: number, path: string) =>
   `md-pr-commenter:scroll:${owner}/${repo}#${number}:${path}`;
@@ -66,6 +69,7 @@ export function DocumentPane({
   commented = [],
   focus = null,
   onCommentedBlockClick,
+  composing = false,
 }: DocumentPaneProps) {
   const [state, setState] = useState<State>(() => (path ? { kind: "loading" } : { kind: "idle" }));
   const [changedOnly, setChangedOnly] = useState(false);
@@ -144,13 +148,18 @@ export function DocumentPane({
     return () => window.clearTimeout(timer);
   }, [focus, html]);
 
-  function placeFab(anchor: SourceAnchor, rect: DOMRect) {
+  // Clear the pending word highlight when the composer is closed (AC-5).
+  useEffect(() => {
+    if (!composing) setPendingHighlight(null);
+  }, [composing]);
+
+  function placeFab(anchor: SourceAnchor, rect: DOMRect, domRange: Range | null) {
     const pane = paneRef.current;
     if (!pane) return;
     const box = pane.getBoundingClientRect();
     const top = rect.bottom - box.top + pane.scrollTop + 6;
     const left = Math.max(8, Math.min(rect.left - box.left + rect.width / 2 - 40, box.width - 100));
-    setFab({ anchor, top, left });
+    setFab({ anchor, top, left, domRange });
   }
 
   // A text selection inside the document offers "Comment" next to it (AC-6).
@@ -162,7 +171,24 @@ export function DocumentPane({
       setFab(null);
       return;
     }
-    placeFab(anchor, selection.getRangeAt(0).getBoundingClientRect());
+    // Extend anchor with column info (AC-4).
+    // Skip cols when the entire source line is covered (e.g. a full-block drag),
+    // so the existing "line N" label is preserved.
+    const wordRange = selectionToWordRange(articleRef.current, selection, state.file.text);
+    if (wordRange) {
+      const srcLines = state.file.text.split("\n");
+      const srcLine = srcLines[wordRange.endLine - 1] ?? "";
+      const isFullLine =
+        wordRange.startLine === wordRange.endLine &&
+        wordRange.startCol === 1 &&
+        wordRange.endCol > srcLine.trimEnd().length;
+      if (!isFullLine) {
+        anchor.startCol = wordRange.startCol;
+        anchor.endCol = wordRange.endCol;
+      }
+    }
+    const domRange = selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null;
+    placeFab(anchor, selection.getRangeAt(0).getBoundingClientRect(), domRange);
   }
 
   function onDocClick(e: MouseEvent<HTMLElement>) {
@@ -178,7 +204,7 @@ export function DocumentPane({
     // Clicking an image offers "Comment" on it (AC-6).
     if (target instanceof HTMLImageElement && state.kind === "ready" && articleRef.current && onCompose) {
       const anchor = anchorFromImage(target, articleRef.current, state.file.text);
-      if (anchor) placeFab(anchor, target.getBoundingClientRect());
+      if (anchor) placeFab(anchor, target.getBoundingClientRect(), null);
       return;
     }
     // Clicking a commented block (without selecting text) shows its comment.
@@ -245,6 +271,7 @@ export function DocumentPane({
               data-testid="comment-fab"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
+                setPendingHighlight(fab.domRange);
                 onCompose?.(fab.anchor);
                 setFab(null);
               }}

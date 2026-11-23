@@ -11,6 +11,13 @@ export interface AnchorPreview {
 
 const lines = (a: number, b: number) => (a === b ? `line ${a}` : `lines ${a}–${b}`);
 
+function linesWithCols(a: number, b: number, startCol?: number, endCol?: number): string {
+  const linePart = lines(a, b);
+  if (startCol === undefined || endCol === undefined) return linePart;
+  if (a === b) return `${linePart}, columns ${startCol}–${endCol - 1}`;
+  return `${linePart}, from line ${a} column ${startCol} to line ${b} column ${endCol - 1}`;
+}
+
 /** Diff hunks as contiguous runs of commentable lines. */
 export function hunksFrom(commentable: readonly number[]): [number, number][] {
   const sorted = [...new Set(commentable)].sort((x, y) => x - y);
@@ -23,10 +30,17 @@ export function hunksFrom(commentable: readonly number[]): [number, number][] {
   return hunks;
 }
 
-export function previewAnchor(start: number, end: number, commentable: readonly number[]): AnchorPreview {
+export function previewAnchor(
+  start: number,
+  end: number,
+  commentable: readonly number[],
+  startCol?: number,
+  endCol?: number,
+): AnchorPreview {
   const hunks = hunksFrom(commentable);
   for (const [first, last] of hunks) {
-    if (first <= start && end <= last) return { kind: "line", startLine: start, line: end, clamped: false, label: lines(start, end) };
+    if (first <= start && end <= last)
+      return { kind: "line", startLine: start, line: end, clamped: false, label: linesWithCols(start, end, startCol, endCol) };
   }
   let best: [number, number] | null = null;
   for (const [first, last] of hunks) {
@@ -40,7 +54,7 @@ export function previewAnchor(start: number, end: number, commentable: readonly 
       startLine: best[0],
       line: best[1],
       clamped: true,
-      label: `${lines(best[0], best[1])} (the part of ${lines(start, end)} inside the diff)`,
+      label: `${lines(best[0], best[1])} (the part of ${linesWithCols(start, end, startCol, endCol)} inside the diff)`,
     };
   }
   return {
@@ -48,7 +62,7 @@ export function previewAnchor(start: number, end: number, commentable: readonly 
     startLine: null,
     line: null,
     clamped: false,
-    label: `file-level: ${lines(start, end)} ${start === end ? "is" : "are"} outside the diff`,
+    label: `file-level: ${linesWithCols(start, end, startCol, endCol)} ${start === end ? "is" : "are"} outside the diff`,
   };
 }
 
