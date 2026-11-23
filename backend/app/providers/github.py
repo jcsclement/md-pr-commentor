@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import quote
 
 import httpx
 
@@ -111,6 +112,23 @@ class GitHubProvider(CodeHostProvider):
         if len(resp.content) > _FILE_SIZE_LIMIT:
             raise ProviderError(413, "file_too_large", "File exceeds the 1 MB limit and cannot be rendered.")
         return resp.text
+
+    def get_raw(self, ref: PullRequestRef, path: str, sha: str) -> bytes:
+        path_params = {"owner": ref.owner, "repo": ref.repo, "path": quote(path, safe="/")}
+        try:
+            resp = self._request(
+                "GET",
+                _ROUTE_CONTENTS,
+                path_params,
+                extra_headers={"Accept": "application/vnd.github.raw+json"},
+                params={"ref": sha},
+            )
+        except httpx.RequestError as exc:
+            raise ProviderError(502, "github_unreachable", f"Could not reach GitHub: {type(exc).__name__}.") from exc
+        if resp.status_code == 404:
+            raise ProviderError(404, "file_not_found", f"File '{path}' not found at the given commit.")
+        self._raise_for_status(resp)
+        return resp.content
 
     def _raise_for_status(self, resp: httpx.Response) -> None:
         if resp.status_code == 200:

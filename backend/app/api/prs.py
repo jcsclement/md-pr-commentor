@@ -5,10 +5,12 @@ from __future__ import annotations
 from pathlib import PurePosixPath
 
 from fastapi import APIRouter
+from fastapi.responses import Response
 from pydantic import BaseModel
 
 from app.diff import parse_patch
 from app.providers import ProviderError, PullRequestRef, get_provider
+from app.raw import IMAGE_TYPES, RAW_HEADERS, RAW_SIZE_LIMIT, image_media_type, normalize_repo_path
 
 router = APIRouter(prefix="/api", tags=["prs"])
 
@@ -110,3 +112,26 @@ def get_file_view(owner: str, repo: str, number: int, path: str) -> FileOut:
         commentable_lines=commentable_lines,
         has_patch=has_patch,
     )
+
+
+@router.get(
+    "/prs/{owner}/{repo}/{number}/raw",
+    summary="An image from the repository at the PR's head commit (relative images in Markdown; private repos too)",
+    response_class=Response,
+    responses={
+        200: {"description": "The image bytes", "content": {k: {} for k in sorted(set(IMAGE_TYPES.values()))}},
+        400: {"description": "invalid_path: not a path inside the repository"},
+        413: {"description": "file_too_large: over 10 MB"},
+        415: {"description": "unsupported_media_type: not an image"},
+    },
+)
+def get_raw_image(owner: str, repo: str, number: int, path: str) -> Response:
+    clean = normalize_repo_path(path)
+    media_type = image_media_type(clean)
+    provider = get_provider()
+    ref = PullRequestRef(owner=owner, repo=repo, number=number)
+    pr = provider.get_pull_request(ref)
+    data = provider.get_raw(ref, clean, pr.head_sha)
+    if len(data) > RAW_SIZE_LIMIT:
+        raise ProviderError(413, "file_too_large", "Image exceeds the 10 MB limit.")
+    return Response(content=data, media_type=media_type, headers=RAW_HEADERS)

@@ -521,6 +521,86 @@
           "prs"
         ]
       }
+    },
+    "/api/prs/{owner}/{repo}/{number}/raw": {
+      "get": {
+        "operationId": "get_raw_image_api_prs__owner___repo___number__raw_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "title": "Repo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/bmp": {},
+              "image/gif": {},
+              "image/jpeg": {},
+              "image/png": {},
+              "image/svg+xml": {},
+              "image/webp": {},
+              "image/x-icon": {}
+            },
+            "description": "The image bytes"
+          },
+          "400": {
+            "description": "invalid_path: not a path inside the repository"
+          },
+          "413": {
+            "description": "file_too_large: over 10 MB"
+          },
+          "415": {
+            "description": "unsupported_media_type: not an image"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "An image from the repository at the PR's head commit (relative images in Markdown; private repos too)",
+        "tags": [
+          "prs"
+        ]
+      }
     }
   }
 }

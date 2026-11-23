@@ -8,9 +8,24 @@ import hljs from "highlight.js/lib/common";
 import MarkdownIt, { type MarkdownIt as MarkdownItInstance, type StateCore, type Token } from "markdown-it";
 import footnote from "markdown-it-footnote";
 
+import { resolveRepoPath, isAbsoluteUrl } from "./paths";
+
+/** How relative images and links in the file are resolved (WO-004). Without it they are left as written. */
+export interface LinkContext {
+  /** Repository path of the file being rendered, e.g. "docs/guide.md". */
+  filePath: string;
+  /** True for a Markdown file in this PR that can be opened in the middle pane. */
+  isPrFile: (path: string) => boolean;
+  /** URL that loads a repository image through the backend (private repos too). */
+  rawUrl: (path: string) => string;
+  /** URL of a repository file on GitHub at the PR's head commit. */
+  blobUrl: (path: string) => string;
+}
+
 export interface RenderOptions {
   /** Source lines (1-based) added by the PR; blocks containing one are marked md-changed. */
   changedLines?: readonly number[];
+  links?: LinkContext;
 }
 
 const LEAF_TYPES = new Set([
@@ -89,9 +104,33 @@ const sourceLines = (md: MarkdownItInstance): void => {
   });
 }
 
+/** GitHub-style heading ids ("## Images and links" → "images-and-links"), de-duplicated with -1, -2 … (WO-004). */
+export function slugify(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/\s/g, "-");
+}
+
+const headingIds = (md: MarkdownItInstance): void => {
+  md.core.ruler.push("heading_ids", (state: StateCore) => {
+    const seen = new Map<string, number>();
+    state.tokens.forEach((token, i) => {
+      if (token.type !== "heading_open") return;
+      const base = slugify(state.tokens[i + 1]?.content ?? "");
+      if (!base) return;
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      token.attrSet("id", n ? `${base}-${n}` : base);
+    });
+  });
+};
+
 const md = new MarkdownIt({ html: true, linkify: true, typographer: false, highlight })
   .use(footnote)
   .use(taskLists)
+  .use(headingIds)
   .use(sourceLines);
 
 // Fenced code: keep the source-line attributes on <pre> (the default renderer drops them).
@@ -108,9 +147,55 @@ md.renderer.rules.code_block = (tokens, idx, _options, _env, self) =>
 /** Renders Markdown to HTML that is safe to insert: no scripts, no event handlers, no javascript: URLs (AC-4). */
 export function renderMarkdown(source: string, options: RenderOptions = {}): string {
   const html = md.render(source, { changedLines: new Set(options.changedLines ?? []) });
-  return DOMPurify.sanitize(html, {
-    ADD_ATTR: ["target"],
-    FORBID_TAGS: ["style", "form", "iframe", "object", "embed"],
-    FORBID_ATTR: ["style"],
-  });
+  const links = options.links;
+  if (links) DOMPurify.addHook("afterSanitizeAttributes", (node) => rewriteLink(node, links));
+  try {
+    return DOMPurify.sanitize(html, {
+      ADD_ATTR: ["target"],
+      FORBID_TAGS: ["style", "form", "iframe", "object", "embed"],
+      FORBID_ATTR: ["style"],
+    });
+  } finally {
+    if (links) DOMPurify.removeHook("afterSanitizeAttributes");
+  }
+}
+
+const EXTERNAL_REL = "noopener noreferrer";
+
+/**
+ * Images: a relative src loads through the backend at the PR head; absolute images load directly.
+ * Links: "#anchor" stays in the document; a Markdown file in the PR opens in the middle pane (data-pr-file);
+ * any other relative link opens on GitHub at the head commit; absolute links open in a new tab. (WO-004 AC-3, AC-4)
+ */
+function rewriteLink(node: Element, links: LinkContext): void {
+  if (node.tagName === "IMG") {
+    const src = node.getAttribute("src") ?? "";
+    if (!src || isAbsoluteUrl(src)) return;
+    const path = resolveRepoPath(links.filePath, src);
+    if (path) node.setAttribute("src", links.rawUrl(path));
+    else node.removeAttribute("src");
+    node.setAttribute("loading", "lazy");
+    return;
+  }
+  if (node.tagName !== "A") return;
+  const href = node.getAttribute("href");
+  if (!href || href.startsWith("#")) return;
+  if (isAbsoluteUrl(href)) {
+    node.setAttribute("target", "_blank");
+    node.setAttribute("rel", EXTERNAL_REL);
+    return;
+  }
+  const path = resolveRepoPath(links.filePath, href);
+  if (!path) {
+    node.removeAttribute("href");
+    return;
+  }
+  if (links.isPrFile(path)) {
+    node.setAttribute("data-pr-file", path);
+    node.setAttribute("href", links.blobUrl(path));
+    return;
+  }
+  node.setAttribute("href", links.blobUrl(path));
+  node.setAttribute("target", "_blank");
+  node.setAttribute("rel", EXTERNAL_REL);
 }

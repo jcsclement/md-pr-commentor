@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-004 |
-| **Status** | approved |
-| **Branch** | — |
+| **Status** | in-review |
+| **Branch** | `ralph/20261122-wo003` |
 | **PR** | — |
 | **Priority** | P2 |
 | **Size** | S |
@@ -38,13 +38,13 @@ After WO-003: relative image URLs resolve against the app's own origin and break
 
 | Id | Criterion | How it is checked | Done |
 |---|---|---|---|
-| AC-1 | Provider method `get_raw(ref, path, sha)` returns bytes (GitHub contents API, raw media type; fake from fixtures) | provider tests | |
-| AC-2 | The raw endpoint serves fixture images with the right headers; non-image types are 415 `unsupported_media_type`; > 10 MB is 413; `../` escapes, absolute paths and URLs are 400 `invalid_path` | API tests | |
-| AC-3 | The renderer rewrites relative image `src` (Markdown and HTML) to the proxy URL, resolved against the file's folder | vitest | |
-| AC-4 | Link handling as in the decisions table (anchor, Markdown in PR, other relative, absolute) | vitest + e2e (sample `README.md` links to `docs/guide.md` and shows `docs/images/flow.png`) | |
-| AC-5 | Proxy calls are recorded by observability with the route template only (no path in the record's route) | observability test | |
-| AC-6 | Fast checks and e2e green; API docs regenerated | standard checks | |
-| AC-7 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) |  |
+| AC-1 | Provider method `get_raw(ref, path, sha)` returns bytes (GitHub contents API, raw media type; fake from fixtures) | provider tests | ✅ |
+| AC-2 | The raw endpoint serves fixture images with the right headers; non-image types are 415 `unsupported_media_type`; > 10 MB is 413; `../` escapes, absolute paths and URLs are 400 `invalid_path` | API tests | ✅ |
+| AC-3 | The renderer rewrites relative image `src` (Markdown and HTML) to the proxy URL, resolved against the file's folder | vitest | ✅ |
+| AC-4 | Link handling as in the decisions table (anchor, Markdown in PR, other relative, absolute) | vitest + e2e (sample `README.md` links to `docs/guide.md` and shows `docs/images/flow.png`) | ✅ |
+| AC-5 | Proxy calls are recorded by observability with the route template only (no path in the record's route) | observability test | ✅ |
+| AC-6 | Fast checks and e2e green; API docs regenerated | standard checks | ✅ |
+| AC-7 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) | ✅ |
 
 ## 5. Plan items for the Ralph loop
 

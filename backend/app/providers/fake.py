@@ -103,3 +103,14 @@ class FakeProvider(CodeHostProvider):
                 raise ProviderError(413, "file_too_large", "File exceeds the 1 MB limit and cannot be rendered.")
             rec.status = 200
         return text
+
+    def get_raw(self, ref: PullRequestRef, path: str, sha: str) -> bytes:
+        """Bytes from fixtures/raw/<owner>/<repo>/<path> (any commit)."""
+        root = (_FIXTURES_DIR / "raw" / ref.owner / ref.repo).resolve()
+        target = (root / path).resolve()
+        with record_call(self.name, "GET", _ROUTE_CONTENTS) as rec:
+            if root not in target.parents or not target.is_file():
+                rec.status = 404
+                raise ProviderError(404, "file_not_found", f"File '{path}' not found at the given commit.")
+            rec.status = 200
+            return target.read_bytes()

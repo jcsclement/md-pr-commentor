@@ -1,14 +1,18 @@
 // Middle pane (WO-003): the selected Markdown file at the PR's head commit, rendered read-only, with changed blocks
 // marked in the margin, a "Changed blocks only" toggle, and the scroll position kept per file for the session.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, type FileOut } from "../api";
-import { renderMarkdown } from "../markdown/render";
+import { type LinkContext, renderMarkdown } from "../markdown/render";
 
 export interface DocumentPaneProps {
   owner: string;
   repo: string;
   number: number;
   path: string | null;
+  /** Markdown files of this PR that can be opened here (not removed). */
+  prFiles?: readonly string[];
+  /** Called when a link in the document points to another Markdown file of the PR (WO-004). */
+  onOpenFile?: (path: string) => void;
 }
 
 type State = { kind: "idle" } | { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; file: FileOut };
@@ -16,7 +20,7 @@ type State = { kind: "idle" } | { kind: "loading" } | { kind: "error"; message: 
 const scrollKey = (owner: string, repo: string, number: number, path: string) =>
   `md-pr-commenter:scroll:${owner}/${repo}#${number}:${path}`;
 
-export function DocumentPane({ owner, repo, number, path }: DocumentPaneProps) {
+export function DocumentPane({ owner, repo, number, path, prFiles = [], onOpenFile }: DocumentPaneProps) {
   const [state, setState] = useState<State>(() => (path ? { kind: "loading" } : { kind: "idle" }));
   const [changedOnly, setChangedOnly] = useState(false);
   const paneRef = useRef<HTMLElement>(null);
@@ -45,10 +49,28 @@ export function DocumentPane({ owner, repo, number, path }: DocumentPaneProps) {
     return () => pane.removeEventListener("scroll", onScroll);
   }, [owner, repo, number, path]);
 
-  const html = useMemo(
-    () => (state.kind === "ready" ? renderMarkdown(state.file.text, { changedLines: state.file.changed_lines }) : ""),
-    [state],
-  );
+  const html = useMemo(() => {
+    if (state.kind !== "ready") return "";
+    const { file } = state;
+    const base = `/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}`;
+    const links: LinkContext = {
+      filePath: file.path,
+      isPrFile: (p) => prFiles.includes(p),
+      rawUrl: (p) => `${base}/raw?path=${encodeURIComponent(p)}`,
+      blobUrl: (p) =>
+        `https://github.com/${owner}/${repo}/blob/${file.sha}/${p.split("/").map(encodeURIComponent).join("/")}`,
+    };
+    return renderMarkdown(file.text, { changedLines: file.changed_lines, links });
+  }, [state, owner, repo, number, prFiles]);
+
+  // Links to other Markdown files of the PR open in this pane instead of on GitHub.
+  function onDocClick(e: MouseEvent<HTMLElement>) {
+    const link = (e.target as Element).closest?.("a[data-pr-file]");
+    const target = link?.getAttribute("data-pr-file");
+    if (!target || !onOpenFile || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    onOpenFile(target);
+  }
 
   useLayoutEffect(() => {
     const pane = paneRef.current;
@@ -94,6 +116,7 @@ export function DocumentPane({ owner, repo, number, path }: DocumentPaneProps) {
           <article
             className={`markdown-body${changedOnly ? " dim-unchanged" : ""}`}
             data-testid="rendered-doc"
+            onClick={onDocClick}
             dangerouslySetInnerHTML={{ __html: html }}
           />
         </>
