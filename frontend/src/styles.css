@@ -209,6 +209,9 @@ body { margin: 0; }
 .mermaid-diagram-outer.is-panning:active { cursor: grabbing; }
 .mermaid-diagram-inner svg { max-width: 100%; height: auto; display: block; }
 /* At non-fit zoom the transform on .mermaid-diagram-inner overrides max-width; overflow is clipped by outer. */
+/* WO-011 AC-9: comment node marks in diagrams */
+.md-comment-node { outline: 2px solid #bf8700; outline-offset: 2px; cursor: pointer; border-radius: 2px; }
+.md-comment-node.md-flash { outline-color: #9a6700; }
 
 /* WO-007: reply, edit, delete */
 .comment-actions { display: flex; gap: 10px; margin: 2px 0 4px; }

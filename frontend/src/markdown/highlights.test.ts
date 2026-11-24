@@ -2,7 +2,7 @@
 // Unit tests: source word-range → <mark> DOM elements (WO-009 AC-7, AC-8).
 import { beforeEach, describe, expect, it } from "vitest";
 import { renderMarkdown } from "./render";
-import { applyHighlights, quoteFromBody, type HighlightRange } from "./highlights";
+import { applyDiagramNodeHighlights, applyHighlights, flashDiagramNode, quoteFromBody, type HighlightRange } from "./highlights";
 
 // ---------------------------------------------------------------------------
 // Source and DOM setup
@@ -187,6 +187,129 @@ describe("AC-8 — no-marker fallback: unique quote → mark; ambiguous → bloc
 });
 
 // ---------------------------------------------------------------------------
+// AC-9 — diagram node highlights
+// ---------------------------------------------------------------------------
+
+function makeDiagramDiv(lineStart: number, lineEnd: number): { diagDiv: HTMLElement; g: SVGElement } {
+  const diagDiv = document.createElement("div");
+  diagDiv.className = "md-mermaid md-block";
+  diagDiv.setAttribute("data-line-start", String(lineStart));
+  diagDiv.setAttribute("data-line-end", String(lineEnd));
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g") as SVGElement;
+  g.setAttribute("data-mdprc-node", "Render file");
+  g.setAttribute("data-line", "8");
+  g.setAttribute("data-start-col", "16");
+  g.setAttribute("data-end-col", "30");
+  svg.appendChild(g);
+  diagDiv.appendChild(svg);
+  document.body.appendChild(diagDiv);
+  return { diagDiv, g };
+}
+
+describe("AC-9 — applyDiagramNodeHighlights", () => {
+  it("ranged comment overlapping a node's cols adds md-comment-node (AC-9)", () => {
+    const { diagDiv, g } = makeDiagramDiv(5, 11);
+    const ranges: HighlightRange[] = [
+      { id: 1701, start: 8, end: 8, range: { start: [8, 16], end: [8, 30] } },
+    ];
+    applyDiagramNodeHighlights(diagDiv, ranges);
+    expect(g.classList.contains("md-comment-node")).toBe(true);
+    expect(g.getAttribute("data-comment-id")).toBe("1701");
+    diagDiv.remove();
+  });
+
+  it("ranged comment that does not overlap the node does nothing (AC-9)", () => {
+    const { diagDiv, g } = makeDiagramDiv(5, 11);
+    const ranges: HighlightRange[] = [
+      { id: 999, start: 8, end: 8, range: { start: [8, 1], end: [8, 5] } },
+    ];
+    applyDiagramNodeHighlights(diagDiv, ranges);
+    expect(g.classList.contains("md-comment-node")).toBe(false);
+    diagDiv.remove();
+  });
+
+  it("unranged comment on node's line adds md-comment-node (AC-9)", () => {
+    const { diagDiv, g } = makeDiagramDiv(5, 11);
+    const ranges: HighlightRange[] = [
+      { id: 1702, start: 8, end: 8 },
+    ];
+    applyDiagramNodeHighlights(diagDiv, ranges);
+    expect(g.classList.contains("md-comment-node")).toBe(true);
+    expect(g.getAttribute("data-comment-id")).toBe("1702");
+    diagDiv.remove();
+  });
+
+  it("comment outside the diagram's line range does nothing (AC-9)", () => {
+    const { diagDiv, g } = makeDiagramDiv(5, 11);
+    const ranges: HighlightRange[] = [
+      { id: 999, start: 20, end: 25 },
+    ];
+    applyDiagramNodeHighlights(diagDiv, ranges);
+    expect(g.classList.contains("md-comment-node")).toBe(false);
+    diagDiv.remove();
+  });
+
+  it("removes md-commented from the diagram div when node is marked (AC-9)", () => {
+    const { diagDiv, g } = makeDiagramDiv(5, 11);
+    diagDiv.classList.add("md-commented");
+    diagDiv.setAttribute("data-comment-id", "1701");
+    const ranges: HighlightRange[] = [
+      { id: 1701, start: 8, end: 8, range: { start: [8, 16], end: [8, 30] } },
+    ];
+    applyDiagramNodeHighlights(diagDiv, ranges);
+    expect(g.classList.contains("md-comment-node")).toBe(true);
+    expect(diagDiv.classList.contains("md-commented")).toBe(false);
+    expect(diagDiv.getAttribute("data-comment-id")).toBeNull();
+    diagDiv.remove();
+  });
+
+  it("whole-diagram comment (no node match) leaves md-commented intact (AC-9)", () => {
+    const { diagDiv } = makeDiagramDiv(28, 35);
+    diagDiv.classList.add("md-commented");
+    diagDiv.setAttribute("data-comment-id", "1703");
+    const ranges: HighlightRange[] = [
+      { id: 1703, start: 28, end: 35, quote: "classDiagram" },
+    ];
+    applyDiagramNodeHighlights(diagDiv, ranges);
+    expect(diagDiv.classList.contains("md-commented")).toBe(true);
+    diagDiv.remove();
+  });
+
+  it("clears previous node marks before re-applying (AC-9)", () => {
+    const { diagDiv, g } = makeDiagramDiv(5, 11);
+    applyDiagramNodeHighlights(diagDiv, [{ id: 10, start: 8, end: 8 }]);
+    expect(g.classList.contains("md-comment-node")).toBe(true);
+    applyDiagramNodeHighlights(diagDiv, []);
+    expect(g.classList.contains("md-comment-node")).toBe(false);
+    diagDiv.remove();
+  });
+});
+
+describe("AC-9 — flashDiagramNode", () => {
+  it("adds md-flash to nodes with the given commentId and returns the first (AC-9)", () => {
+    const article = document.createElement("article");
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g") as SVGElement;
+    g.classList.add("md-comment-node");
+    g.setAttribute("data-comment-id", "42");
+    article.appendChild(g);
+    document.body.appendChild(article);
+
+    const result = flashDiagramNode(article, 42);
+    expect(result).toBe(g);
+    expect(g.classList.contains("md-flash")).toBe(true);
+    article.remove();
+  });
+
+  it("returns null when no marked nodes exist (AC-9)", () => {
+    const article = document.createElement("article");
+    document.body.appendChild(article);
+    expect(flashDiagramNode(article, 999)).toBeNull();
+    article.remove();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // quoteFromBody utility
 // ---------------------------------------------------------------------------
 
@@ -201,5 +324,48 @@ describe("quoteFromBody", () => {
 
   it("strips image prefix", () => {
     expect(quoteFromBody("> 🖼 flow.png\n\nComment.")).toBe("flow.png");
+  });
+});
+
+describe("WO-011 review — marks never wrap a diagram box (AC-3)", () => {
+  it("puts a ranged comment's mark only inside the source view's <pre>, not around the toolbar", () => {
+    const article = document.createElement("article");
+    article.innerHTML =
+      '<div class="md-mermaid md-block" data-line-start="5" data-line-end="9">' +
+      '<div class="mermaid-toolbar"><button>Diagram</button><span>100%</span></div>' +
+      '<div data-testid="mermaid-source-view"><pre class="md-block" data-line-start="5" data-line-end="9">' +
+      "<code>flowchart LR\n    A --&gt; B\n    B --&gt;|yes| C[Render file]\n</code></pre></div></div>";
+    const source = ["", "", "", "", "```mermaid", "flowchart LR", "    A --> B", "    B -->|yes| C[Render file]", "```"].join(
+      "\n",
+    );
+    applyHighlights(article, [{ id: 7, start: 8, end: 8, range: { start: [8, 16], end: [8, 30] } }], source);
+    const marks = [...article.querySelectorAll("mark.md-comment-mark")];
+    // (WO-009 matching ignores Markdown bracket characters, so the mark may stop before the closing "]".)
+    expect(marks.map((m) => m.textContent).join("")).toMatch(/^C\[Render file\]?$/);
+    expect(article.querySelector(".mermaid-toolbar")?.closest("mark")).toBeNull();
+    expect(article.querySelector(".mermaid-toolbar span")?.textContent).toBe("100%");
+  });
+
+  it("tints the diagram box when only the SVG is shown (no source <pre> to mark)", () => {
+    const article = document.createElement("article");
+    article.innerHTML =
+      '<div class="md-mermaid md-block" data-line-start="5" data-line-end="9">' +
+      '<div class="mermaid-toolbar"><span>100%</span></div><div data-testid="mermaid-diagram"><svg></svg></div></div>';
+    applyHighlights(article, [{ id: 7, start: 8, end: 8, range: { start: [8, 16], end: [8, 30] } }], "x\n".repeat(12));
+    expect(article.querySelector("mark")).toBeNull();
+    expect(article.querySelector(".md-mermaid")?.classList.contains("md-commented")).toBe(true);
+  });
+});
+
+describe("WO-011 review — the highlight pass leaves React-owned text nodes alone", () => {
+  it("does not merge adjacent text nodes outside the marks it removes", () => {
+    const article = document.createElement("article");
+    article.innerHTML = '<p class="md-block" data-line-start="1" data-line-end="1">one <mark class="md-comment-mark" data-comment-id="1">two</mark> three</p><span id="zoom"></span>';
+    const zoom = article.querySelector("#zoom")!;
+    zoom.append(document.createTextNode("125"), document.createTextNode("%"));
+    applyHighlights(article, [], "one two three");
+    expect(zoom.childNodes.length).toBe(2);
+    expect(article.querySelector("p")?.childNodes.length).toBe(1);
+    expect(article.querySelector("p")?.textContent).toBe("one two three");
   });
 });

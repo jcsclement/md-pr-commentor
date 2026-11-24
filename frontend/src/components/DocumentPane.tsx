@@ -8,7 +8,7 @@ import { api, ApiError, type FileOut } from "../api";
 import { type LinkContext, renderMarkdown } from "../markdown/render";
 import { anchorFromImage, anchorFromSelection, type SourceAnchor } from "../markdown/selection";
 import { selectionToWordRange, setPendingHighlight, snapRangeToWords } from "../markdown/wordRange";
-import { applyHighlights, flashCommentMarks, type HighlightRange } from "../markdown/highlights";
+import { applyDiagramNodeHighlights, applyHighlights, flashCommentMarks, flashDiagramNode, type HighlightRange } from "../markdown/highlights";
 import { MermaidDiagram } from "./MermaidDiagram";
 
 export interface CommentedRange {
@@ -129,23 +129,38 @@ export function DocumentPane({
     return renderMarkdown(file.text, { changedLines: file.changed_lines, links });
   }, [state, owner, repo, number, prFiles]);
 
-  // Apply word-range marks or block tint for every commented range (AC-6, AC-7, AC-8).
+  // Bumped whenever a diagram shows its SVG or its source view (WO-011), so the marks below are applied again.
+  const [diagramViews, setDiagramViews] = useState(0);
+
+  // Apply word-range marks or block tint for every commented range (AC-6, AC-7, AC-8, AC-9).
   useEffect(() => {
     const article = articleRef.current;
     if (!article || state.kind !== "ready") return;
     applyHighlights(article, commented as HighlightRange[], state.file.text);
-  }, [html, commented, state]);
+    // Upgrade block tints on already-rendered diagrams to per-node marks where applicable.
+    for (const diagDiv of article.querySelectorAll(".md-mermaid")) {
+      applyDiagramNodeHighlights(diagDiv, commented as HighlightRange[]);
+    }
+  }, [html, commented, state, diagramViews]);
 
   // Scroll to and flash the focused comment's marks (or blocks as fallback).
   useEffect(() => {
     const article = articleRef.current;
     if (!article || !focus) return;
-    // Try marks first (word-range threads).
+    // Try word-range marks first.
     const firstMark = focusedCommentId != null ? flashCommentMarks(article, focusedCommentId) : null;
     if (firstMark) {
       firstMark.scrollIntoView({ block: "center", behavior: "smooth" });
       const marksEls = article.querySelectorAll(`.md-comment-mark[data-comment-id="${focusedCommentId}"]`);
       const timer = window.setTimeout(() => marksEls.forEach((el) => el.classList.remove("md-flash")), 1500);
+      return () => window.clearTimeout(timer);
+    }
+    // Try diagram node marks (AC-9).
+    const firstNode = focusedCommentId != null ? flashDiagramNode(article, focusedCommentId) : null;
+    if (firstNode) {
+      firstNode.scrollIntoView({ block: "center", behavior: "smooth" });
+      const nodeEls = article.querySelectorAll(`.md-comment-node[data-comment-id="${focusedCommentId}"]`);
+      const timer = window.setTimeout(() => nodeEls.forEach((el) => el.classList.remove("md-flash")), 1500);
       return () => window.clearTimeout(timer);
     }
     // Fall back to block-level flash.
@@ -237,9 +252,15 @@ export function DocumentPane({
 
   // Stable ref to placeFab so the MermaidDiagram onAnchor callback always uses the current closure.
   const placeFabRef = useRef<((anchor: SourceAnchor, rect: DOMRect, domRange: Range | null) => void) | null>(null);
-  useLayoutEffect(() => {
-    placeFabRef.current = placeFab;
-  });
+  useLayoutEffect(() => { placeFabRef.current = placeFab; });
+
+  // Stable ref to onCommentedBlockClick for diagram node click callbacks (AC-9).
+  const onCommentedBlockClickRef = useRef(onCommentedBlockClick);
+  useLayoutEffect(() => { onCommentedBlockClickRef.current = onCommentedBlockClick; });
+
+  // Shared ref giving MermaidDiagram access to the latest commented array without re-rendering roots.
+  const diagramCommentedRef = useRef<HighlightRange[]>([]);
+  useLayoutEffect(() => { diagramCommentedRef.current = commented as HighlightRange[]; });
 
   // WO-011: after the HTML is set, mount a MermaidDiagram React root into each .md-mermaid div.
   useLayoutEffect(() => {
@@ -262,7 +283,10 @@ export function DocumentPane({
           lineStart={lineStart}
           lineEnd={lineEnd}
           highlightedSourceHtml={highlightedSourceHtml}
+          commentedRef={diagramCommentedRef}
           onAnchor={(anchor, rect) => { placeFabRef.current?.(anchor, rect, null); }}
+          onCommentedNodeClick={(id) => { onCommentedBlockClickRef.current?.(id); }}
+          onViewChange={() => setDiagramViews((v) => v + 1)}
         />,
       );
       return root;

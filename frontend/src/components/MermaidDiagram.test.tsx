@@ -138,3 +138,30 @@ describe("MermaidDiagram — zoom controls (AC-5)", () => {
     expect(btn.disabled).toBe(true);
   });
 });
+
+describe("MermaidDiagram — review fixes", () => {
+  it("tells the page after the diagram is shown and after each view switch, so marks are re-applied (AC-3, AC-9)", async () => {
+    let calls = 0;
+    await mount({ ...makeProps(), onViewChange: () => { calls += 1; } });
+    const afterRender = calls;
+    expect(afterRender).toBeGreaterThan(0);
+    const srcBtn = container.querySelector<HTMLButtonElement>('[data-testid="mermaid-btn-source"]')!;
+    await act(async () => { srcBtn.click(); });
+    expect(calls).toBe(afterRender + 1);
+    const diagBtn = container.querySelector<HTMLButtonElement>('[data-testid="mermaid-btn-diagram"]')!;
+    await act(async () => { diagBtn.click(); });
+    expect(calls).toBe(afterRender + 2);
+  });
+
+  it("re-tags the SVG nodes when switching back from Source (node clicks keep working, AC-8)", async () => {
+    setMermaidRenderer(() => Promise.resolve('<svg><g class="node" id="x-flowchart-A-0"><text>A</text></g></svg>'));
+    await mount(makeProps("flowchart LR\n    A[Alpha] --> B"));
+    expect(container.querySelector("[data-mdprc-node]")).not.toBeNull();
+    const srcBtn = container.querySelector<HTMLButtonElement>('[data-testid="mermaid-btn-source"]')!;
+    await act(async () => { srcBtn.click(); });
+    const diagBtn = container.querySelector<HTMLButtonElement>('[data-testid="mermaid-btn-diagram"]')!;
+    await act(async () => { diagBtn.click(); });
+    expect(container.querySelector("[data-mdprc-node]")?.getAttribute("data-mdprc-node")).toBe("Alpha");
+  });
+});
+

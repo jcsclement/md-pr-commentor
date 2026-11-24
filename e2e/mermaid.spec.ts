@@ -246,6 +246,55 @@ test.describe("AC-8 — clicking a diagram node opens the composer with node anc
   });
 });
 
+test.describe("AC-9 — existing comments show on diagrams", () => {
+  test("ranged comment on node 'Render file' marks that SVG node with md-comment-node (AC-9)", async ({ page }) => {
+    await page.goto(open(PR17_URL, "docs/diagrams.md"));
+    const wrapper = page.locator(".md-mermaid").first();
+    await expect(wrapper.locator('[data-testid="mermaid-diagram"] svg')).toBeVisible({ timeout: 15000 });
+    // Comment 1701 is ranged to line 8 cols 16-30 ("Render file" node)
+    const markedNode = wrapper.locator('[data-mdprc-node="Render file"].md-comment-node');
+    await expect(markedNode).toBeAttached({ timeout: 5000 });
+  });
+
+  test("whole-diagram comment on classDiagram tints the diagram div with md-commented (AC-9)", async ({ page }) => {
+    await page.goto(open(PR17_URL, "docs/diagrams.md"));
+    // 3rd .md-mermaid block is the classDiagram; comment 1703 is a whole-diagram comment
+    const wrapper = page.locator(".md-mermaid").nth(2);
+    await expect(wrapper.locator('[data-testid="mermaid-diagram"] svg')).toBeVisible({ timeout: 15000 });
+    await expect(wrapper).toHaveClass(/md-commented/);
+  });
+
+  test("clicking a comment-marked flowchart node focuses the thread in the comments pane (AC-9)", async ({ page }) => {
+    await page.goto(open(PR17_URL, "docs/diagrams.md"));
+    const wrapper = page.locator(".md-mermaid").first();
+    await expect(wrapper.locator('[data-testid="mermaid-diagram"] svg')).toBeVisible({ timeout: 15000 });
+
+    const markedNode = wrapper.locator('[data-mdprc-node="Render file"].md-comment-node').first();
+    await expect(markedNode).toBeAttached({ timeout: 5000 });
+    await markedNode.click();
+
+    // Thread 1701 should be focused (is-focused class) in the comments pane
+    const threadCard = page.locator('[data-testid="thread-card"][data-comment-id="1701"]');
+    await expect(threadCard).toBeVisible({ timeout: 3000 });
+    await expect(threadCard).toHaveClass(/is-focused/);
+  });
+
+  test("clicking thread card for ranged node comment flashes the marked SVG node (AC-9)", async ({ page }) => {
+    await page.goto(open(PR17_URL, "docs/diagrams.md"));
+    const wrapper = page.locator(".md-mermaid").first();
+    await expect(wrapper.locator('[data-testid="mermaid-diagram"] svg')).toBeVisible({ timeout: 15000 });
+
+    // Click thread 1701 card to focus it
+    const threadCard = page.locator('[data-testid="thread-card"][data-comment-id="1701"]');
+    await expect(threadCard).toBeVisible({ timeout: 5000 });
+    await threadCard.click();
+
+    // After focusing, the node should have md-flash class (briefly)
+    const markedNode = wrapper.locator('[data-mdprc-node="Render file"].md-comment-node');
+    await expect(markedNode).toHaveClass(/md-flash/, { timeout: 2000 });
+  });
+});
+
 test.describe("AC-10 — unsupported diagram types take whole-diagram comments only", () => {
   test("classDiagram has no tagged node elements", async ({ page }) => {
     await page.goto(open(PR18_URL, "docs/diagrams.md"));
@@ -261,12 +310,8 @@ test.describe("AC-10 — unsupported diagram types take whole-diagram comments o
     const wrapper = page.locator(".md-mermaid").nth(2);
     await expect(wrapper.locator('[data-testid="mermaid-diagram"] svg')).toBeVisible({ timeout: 15000 });
 
-    await page.evaluate(() => {
-      const outers = document.querySelectorAll('[data-testid="mermaid-diagram"]');
-      const outer = outers[2];
-      if (!outer) throw new Error("classDiagram outer not found");
-      outer.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-    });
+    // A click on the diagram itself (the locator waits for it, also if the pane re-renders meanwhile).
+    await wrapper.getByTestId("mermaid-diagram").dispatchEvent("click");
 
     await expect(page.getByTestId("comment-fab")).toBeVisible();
     await page.getByTestId("comment-fab").click();
@@ -274,3 +319,44 @@ test.describe("AC-10 — unsupported diagram types take whole-diagram comments o
     await expect(page.getByTestId("composer-quote")).toContainText("classDiagram");
   });
 });
+
+test.describe("AC-2 — review checks: labels and clean-up", () => {
+  test("flowchart node labels are drawn as SVG text, and a broken diagram leaves nothing in <body>", async ({ page }) => {
+    await page.goto(open(PR18_URL, "docs/diagrams.md"));
+    const flow = page.locator(".md-mermaid").nth(0);
+    await expect(flow.locator('[data-testid="mermaid-diagram"] svg')).toBeVisible({ timeout: 15000 });
+    for (const label of ["Open PR", "Has .md files?", "Render file", "Show empty state", "Comment"]) {
+      await expect(flow.locator("svg g.node text", { hasText: label })).toHaveCount(1);
+    }
+    await expect(flow.locator("svg foreignObject")).toHaveCount(0);
+    await expect(page.getByTestId("mermaid-error")).toBeVisible();
+    await expect(page.locator("body > :not(#root)")).toHaveCount(0);
+  });
+});
+
+test("AC-5 review check — zooming in grows the diagram box instead of clipping it", async ({ page }) => {
+  await page.goto(open(PR18_URL, "docs/diagrams.md"));
+  const wide = page.locator(".md-mermaid").nth(4);
+  const box = wide.getByTestId("mermaid-diagram");
+  await expect(box.locator("svg")).toBeVisible({ timeout: 15000 });
+  const fitHeight = (await box.boundingBox())!.height;
+  await wide.getByTestId("mermaid-zoom-in").click();
+  await wide.getByTestId("mermaid-zoom-in").click();
+  await expect(wide.getByTestId("mermaid-zoom-level")).toHaveText("150%");
+  await expect.poll(async () => (await box.boundingBox())!.height).toBeGreaterThan(fitHeight * 1.4);
+  await wide.getByTestId("mermaid-zoom-fit").click();
+  await expect.poll(async () => Math.round((await box.boundingBox())!.height)).toBe(Math.round(fitHeight));
+});
+
+test("AC-3 / AC-9 review check — Source view marks the commented words; back to Diagram the node is marked again", async ({ page }) => {
+  await page.goto(open(PR17_URL, "docs/diagrams.md"));
+  const flow = page.locator(".md-mermaid").nth(0);
+  await expect(flow.locator('[data-mdprc-node="Render file"].md-comment-node')).toHaveCount(1, { timeout: 15000 });
+  await flow.getByTestId("mermaid-btn-source").click();
+  await expect(flow.locator("mark.md-comment-mark")).toHaveText(/^C\[Render file\]?$/);
+  await expect(flow.getByTestId("mermaid-zoom-level")).toHaveText("100%");
+  await flow.getByTestId("mermaid-btn-diagram").click();
+  await expect(flow.locator('[data-mdprc-node="Render file"].md-comment-node')).toHaveCount(1);
+  await expect(flow.locator('[data-mdprc-node="Show empty state"]')).toHaveCount(1);
+});
+

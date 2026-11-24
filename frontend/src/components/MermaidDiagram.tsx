@@ -1,7 +1,9 @@
 // WO-011 AC-3..AC-5: per-diagram render, Diagram/Source toggle, error fallback, zoom and pan.
 // WO-011 AC-6..AC-8: SVG node tagging; diagram-background and node-click anchors.
+// WO-011 AC-9: comment node marks; click to focus thread.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { parseDiagramNodes, tagSvgNodes } from "../markdown/diagramNodes";
+import { applyDiagramNodeHighlights, type HighlightRange } from "../markdown/highlights";
 import { renderMermaid } from "../markdown/mermaid";
 import { anchorFromDiagram, type SourceAnchor } from "../markdown/selection";
 
@@ -14,6 +16,12 @@ export interface MermaidDiagramProps {
   highlightedSourceHtml: string;
   /** Called when the user clicks a node or the diagram background (AC-6/AC-8). */
   onAnchor?: (anchor: SourceAnchor, rect: DOMRect) => void;
+  /** Ref to the current commented ranges; read in the tagging effect to mark nodes (AC-9). */
+  commentedRef?: { current: HighlightRange[] | null };
+  /** Called when the user clicks an SVG node that is already comment-marked (AC-9). */
+  onCommentedNodeClick?: (commentId: number) => void;
+  /** Called after the diagram or its source view is (re)shown, so the page can re-apply comment marks (AC-3, AC-9). */
+  onViewChange?: () => void;
 }
 
 type View = "diagram" | "source";
@@ -23,8 +31,9 @@ const ZOOM_STEP = 25;
 const ZOOM_MIN = 50;
 const ZOOM_MAX = 400;
 const PAN_THRESHOLD = 4;
+const MAX_ZOOMED_HEIGHT = 600;
 
-export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSourceHtml, onAnchor }: MermaidDiagramProps) {
+export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSourceHtml, onAnchor, commentedRef, onCommentedNodeClick, onViewChange }: MermaidDiagramProps) {
   const [view, setView] = useState<View>("diagram");
   const [diagState, setDiagState] = useState<DiagramState>({ kind: "loading" });
   const [zoom, setZoom] = useState(100);
@@ -33,6 +42,7 @@ export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSour
   const didPan = useRef(false);
   const pannedRef = useRef(false);
   const innerRef = useRef<HTMLDivElement>(null);
+  const outerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -47,14 +57,37 @@ export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSour
     return () => { alive = false; };
   }, [id, source]);
 
-  // Tag SVG elements with node position data after rendering (AC-7).
+  // Tag SVG elements with node position data after rendering (AC-7), then apply comment
+  // node marks (AC-9) using the latest commented ranges from the shared ref.
   useLayoutEffect(() => {
     if (diagState.kind !== "ready" || !innerRef.current) return;
     const svgEl = innerRef.current.querySelector("svg");
     if (!svgEl) return;
     const nodes = parseDiagramNodes(source, lineStart);
     tagSvgNodes(svgEl, nodes);
-  }, [diagState, source, lineStart]);
+    const diagDiv = innerRef.current.closest(".md-mermaid");
+    if (diagDiv && commentedRef?.current) applyDiagramNodeHighlights(diagDiv, commentedRef.current);
+  }, [diagState, view, source, lineStart, commentedRef]);
+
+  // The SVG (or the source view) is new DOM after every switch: let the page put the comment marks back.
+  const onViewChangeRef = useRef(onViewChange);
+  useLayoutEffect(() => { onViewChangeRef.current = onViewChange; });
+  useEffect(() => { onViewChangeRef.current?.(); }, [diagState, view]);
+
+  // A CSS transform doesn't change layout size, so the box keeps its fit height and would clip a zoomed diagram:
+  // size the box to the scaled height (up to 600 px, or the fit height if taller; drag to pan to the rest).
+  useLayoutEffect(() => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner) return;
+    if (zoom === 100) {
+      outer.style.height = "";
+      return;
+    }
+    const base = inner.offsetHeight;
+    const scaled = (base * zoom) / 100;
+    outer.style.height = `${Math.round(zoom < 100 ? scaled : Math.min(scaled, Math.max(base, MAX_ZOOMED_HEIGHT)))}px`;
+  }, [zoom, diagState, view]);
 
   function handleZoomIn() { setZoom((z) => Math.min(z + ZOOM_STEP, ZOOM_MAX)); }
   function handleZoomOut() { setZoom((z) => Math.max(z - ZOOM_STEP, ZOOM_MIN)); }
@@ -96,10 +129,15 @@ export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSour
       pannedRef.current = false;
       return;
     }
-    if (!onAnchor) return;
     const target = e.target as Element;
     const nodeEl = target.closest("[data-mdprc-node]");
     if (nodeEl instanceof Element) {
+      // If the node is comment-marked, clicking focuses the thread instead of opening the composer.
+      if (nodeEl.classList.contains("md-comment-node") && onCommentedNodeClick) {
+        onCommentedNodeClick(Number(nodeEl.getAttribute("data-comment-id") ?? "0"));
+        return;
+      }
+      if (!onAnchor) return;
       const anchor: SourceAnchor = {
         start: Number(nodeEl.getAttribute("data-line")),
         end: Number(nodeEl.getAttribute("data-line")),
@@ -110,6 +148,7 @@ export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSour
       };
       onAnchor(anchor, nodeEl.getBoundingClientRect());
     } else {
+      if (!onAnchor) return;
       onAnchor(anchorFromDiagram(lineStart, lineEnd, source), e.currentTarget.getBoundingClientRect());
     }
   }
@@ -162,13 +201,13 @@ export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSour
             +
           </button>
           <span className="mermaid-zoom-level" data-testid="mermaid-zoom-level">
-            {zoom}%
+            {`${zoom}%`}
           </span>
         </div>
       </div>
       {diagState.kind === "error" && (
         <p className="mermaid-error" data-testid="mermaid-error">
-          Diagram could not be rendered: {diagState.message}
+          {`Diagram could not be rendered: ${diagState.message}`}
         </p>
       )}
       {showSource && (
@@ -184,6 +223,7 @@ export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSour
       )}
       {showDiagram && diagState.kind === "ready" && (
         <div
+          ref={outerRef}
           className={`mermaid-diagram-outer${zoom > 100 ? " is-panning" : ""}`}
           data-testid="mermaid-diagram"
           data-line-start={lineStart}

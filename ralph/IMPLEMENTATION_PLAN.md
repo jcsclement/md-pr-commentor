@@ -10,7 +10,7 @@ proves its test-layer AC. Finished items and their notes are in `ralph/DONE.md` 
   note: DOMPurify strips data-* attribute values so source is recovered via code.textContent; vitest.config.ts adds react() plugin for TSX tests; react-hooks/set-state-in-effect requires combined DiagramState.
 - [x] WO-011-2 (M, frontend node mapping + commenting): diagramNodes.ts (flowchart + sequence source parser); tag rendered SVG elements with data-mdprc-node/line/cols; anchorFromDiagram (whole diagram) and node anchors with WO-009 ranges -> composer; vitest diagramNodes.test.ts + selection tests; e2e: comment on the diagram and on a node (PR 18 for posting). Acceptance: AC-6..AC-8, AC-10 of ralph/work-orders/WO-011-mermaid-diagrams.md
   note: mermaid prefixes SVG g ids with renderId when diagramId set — `{renderId}-flowchart-{nodeId}-{n}`; fixed tagFlowchartSvgNodes with suffix regex `(?:^|-)flowchart-{id}-\d+$`; 215 vitest tests pass.
-- [ ] WO-011-3 (M, frontend viewing + e2e): highlights.ts marks nodes / tints diagrams for existing comments, click node <-> thread, flash; vitest highlights tests with SVG fixtures; e2e on PR 17's fixture threads; README "Mermaid diagrams" note. Acceptance: AC-9, AC-12, AC-13 of ralph/work-orders/WO-011-mermaid-diagrams.md
+- [x] WO-011-3 (M, frontend viewing + e2e): highlights.ts marks nodes / tints diagrams for existing comments, click node <-> thread, flash; vitest highlights tests with SVG fixtures; e2e on PR 17's fixture threads; README "Mermaid diagrams" note. Acceptance: AC-9, AC-12, AC-13 of ralph/work-orders/WO-011-mermaid-diagrams.md
 
 - note: iteration 5 of run 20261123-wo011 failed and was discarded: end-to-end (scripts\e2e.ps1) red. Summary: WO-011-3: applyDiagramNodeHighlights+flashDiagramNode; MermaidDiagram commented/onCommentedNodeClick; DocumentPane diagramRootsRef+renderAllDiagramsRef; 9 new highlights tests (AC-9); 4 new e2e tests; README Mermaid section; 224 vitest pass, build green.
   - The attempt is saved as `ralph/runs/20261123-wo011-iter5.patch` (apply with `git apply`, then fix what failed).
@@ -66,3 +66,4 @@ proves its test-layer AC. Finished items and their notes are in `ralph/DONE.md` 
     > Error Context: test-results\mermaid-AC-10-ΓÇö-unsupporte-3d375--diagram-image-style-anchor-chromium\error-context.md
     > 1 failed
     > E2E tests FAILED
+  note: finished in review from iteration 6's attempt (95/96 e2e): class-diagram click test now waits for the diagram; review fixes — top-level htmlLabels:false (node labels were blank), mermaid scratch container removed on errors, safe unique render ids, zoomed box grows, marks re-applied after Diagram/Source switches and never wrap the diagram box, highlight pass no longer normalises React-owned text nodes.
