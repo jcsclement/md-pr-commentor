@@ -81,11 +81,13 @@ test.describe("AC-7 — posting", () => {
       /^https:\/\/github\.com\/octo\/handbook\/pull\/11#discussion_r\d+$/,
     );
     await expect(page.getByTestId("composer")).toHaveCount(0);
-    await expect(intro).toHaveClass(/md-commented/);
+    // WO-009: the commented words are marked (the whole-line selection's quote), not the whole block.
+    const mark = intro.locator("mark.md-comment-mark");
+    await expect(mark).toHaveText("New intro.");
 
     // Clicking either side shows the other.
     await page.getByTestId("rendered-doc").locator("h1").click();
-    await intro.click();
+    await mark.click();
     await expect(card).toHaveClass(/is-focused/);
   });
 

@@ -62,7 +62,10 @@ export function previewAnchor(
     startLine: null,
     line: null,
     clamped: false,
-    label: `file-level: ${linesWithCols(start, end, startCol, endCol)} ${start === end ? "is" : "are"} outside the diff`,
+    label:
+      startCol !== undefined && endCol !== undefined
+        ? `file-level: ${linesWithCols(start, end, startCol, endCol)} (outside the diff)`
+        : `file-level: ${linesWithCols(start, end, startCol, endCol)} ${start === end ? "is" : "are"} outside the diff`,
   };
 }
 

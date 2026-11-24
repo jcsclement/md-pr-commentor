@@ -52,6 +52,8 @@ export interface CommentIn {
 }
 
 export interface CommentOut {
+  /** WO-009: exact words, when the selection had columns. */
+  range?: WordRangeOut | null;
   id: number;
   author: string;
   body: string;

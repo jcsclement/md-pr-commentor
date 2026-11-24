@@ -319,6 +319,16 @@
             "title": "Quote",
             "type": "string"
           },
+          "range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WordRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "requested_end": {
             "title": "Requested End",
             "type": "integer"

@@ -191,7 +191,13 @@ export default function App() {
     () =>
       fileComments
         .filter((c) => !threadIds.has(c.id))
-        .map((c) => ({ id: c.id, start: c.requested_start, end: c.requested_end })),
+        .map((c) => ({
+          id: c.id,
+          start: c.requested_start,
+          end: c.requested_end,
+          range: c.range ?? null,
+          quote: c.kind === "text" ? c.quote : undefined,
+        })),
     [fileComments, threadIds],
   );
   const commentedRanges = useMemo(

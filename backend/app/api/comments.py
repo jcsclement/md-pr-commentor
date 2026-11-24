@@ -73,6 +73,7 @@ class CommentOut(BaseModel):
     clamped: bool
     quote: str
     kind: Literal["text", "image"]
+    range: WordRange | None = None  # WO-009: exact words, when columns were given
 
 
 class ReplyOut(BaseModel):
@@ -160,6 +161,7 @@ def create_comment(owner: str, repo: str, number: int, comment: CommentIn) -> Co
         clamped=anchor.clamped,
         quote=comment.quote,
         kind=comment.kind,
+        range=_word_range(created.body),
     )
 
 

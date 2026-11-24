@@ -49,6 +49,13 @@ def test_post_with_columns_body_is_stripped_in_response(client):
     assert data["body"] == "> New intro.\n\nPlease reword."
 
 
+def test_post_response_carries_the_range_for_immediate_marks(client):
+    """AC-6: the POST response has the word range, so the app marks the words without reloading threads."""
+    with_cols = _post(client, start_col=5, end_col=14).json()
+    assert with_cols["range"] == {"start": [3, 5], "end": [3, 14]}
+    assert _post(client).json()["range"] is None
+
+
 def test_post_with_columns_marker_stored_in_provider(client):
     """AC-1: the body stored in the fake provider includes the marker."""
     r = _post(client, start_line=3, end_line=3, start_col=5, end_col=14)

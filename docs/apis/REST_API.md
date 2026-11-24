@@ -241,6 +241,7 @@ An image from the repository at the PR's head commit (relative images in Markdow
 | `clamped` | boolean | True |
 | `quote` | string | True |
 | `kind` | string | True |
+| `range` | WordRange | null | False |
 
 ### FileOut
 

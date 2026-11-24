@@ -37,9 +37,29 @@ test("AC-5 (e2e) — word selection shows column range in composer anchor", asyn
   await page.getByTestId("comment-fab").click();
   await expect(page.getByTestId("composer-anchor")).toContainText("columns");
   await expect(page.getByTestId("composer-anchor")).toContainText("line 3");
-  // Cancel clears the composer
+
+  // The selected words stay highlighted while typing (CSS Custom Highlight API, no DOM change).
+  const pending = () =>
+    page.evaluate(() => {
+      const h = (CSS as unknown as { highlights?: Map<string, Iterable<Range>> }).highlights?.get("mdprc-pending");
+      return h ? [...h].map((r) => r.toString()) : [];
+    });
+  await page.getByRole("textbox", { name: "Comment" }).fill("typing keeps the highlight");
+  expect(await pending()).toEqual(["New intro"]);
+  await expect(page.getByTestId("rendered-doc").locator("mark")).toHaveCount(0);
+
+  // Escape closes the composer and clears the pending highlight.
+  await page.getByRole("textbox", { name: "Comment" }).press("Escape");
+  await expect(page.getByTestId("composer")).toHaveCount(0);
+  expect(await pending()).toEqual([]);
+
+  // Cancel clears it too.
+  await selectNewIntro(page);
+  await page.getByTestId("comment-fab").click();
+  expect(await pending()).toEqual(["New intro"]);
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByTestId("composer")).toHaveCount(0);
+  expect(await pending()).toEqual([]);
 });
 
 // ---------------------------------------------------------------------------
@@ -55,7 +75,14 @@ test("AC-6 — posted comment marks exact words; marks survive a reload", async 
   await page.getByTestId("post-comment").click();
   await expect(page.getByTestId("composer")).toHaveCount(0);
 
-  // Marks appear after reload (the thread carries the range from the backend).
+  // Marked right away, without a reload (the POST response carries the range).
+  const marksNow = page.locator('[data-testid="rendered-doc"] mark.md-comment-mark');
+  await expect(marksNow).toHaveCount(1);
+  await expect(marksNow).toHaveText("New intro");
+  // The hidden marker never shows in the right pane.
+  await expect(page.locator(".pane-comments")).not.toContainText("mdprc");
+
+  // And after a reload (the thread carries the range read back from the comment body).
   await page.goto(PR14);
   const markLocator = page.locator('[data-testid="rendered-doc"] mark.md-comment-mark');
   await expect(markLocator).toHaveCount(1);
