@@ -1,0 +1,34 @@
+[
+  {
+    "id": 801,
+    "in_reply_to_id": null,
+    "user": {"login": "alice", "avatar_url": "https://avatars.githubusercontent.com/u/1"},
+    "body": "> New intro.\n\nThis intro is unique in its lines.",
+    "created_at": "2026-11-23T10:00:00Z",
+    "updated_at": "2026-11-23T10:00:00Z",
+    "html_url": "https://github.com/octo/handbook/pull/13#discussion_r801",
+    "path": "README.md",
+    "subject_type": "line",
+    "start_line": null,
+    "line": 3,
+    "original_line": 3,
+    "position": 3,
+    "original_position": 3
+  },
+  {
+    "id": 802,
+    "in_reply_to_id": null,
+    "user": {"login": "bob", "avatar_url": "https://avatars.githubusercontent.com/u/3"},
+    "body": "> More content.\n\nAmbiguous: this quote appears more than once in the file.",
+    "created_at": "2026-11-23T11:00:00Z",
+    "updated_at": "2026-11-23T11:00:00Z",
+    "html_url": "https://github.com/octo/handbook/pull/13#discussion_r802",
+    "path": "README.md",
+    "subject_type": "line",
+    "start_line": null,
+    "line": 5,
+    "original_line": 5,
+    "position": 5,
+    "original_position": 5
+  }
+]

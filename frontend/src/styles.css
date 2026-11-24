@@ -98,6 +98,10 @@ body { margin: 0; }
 .comment-fab:hover { background: #1a7f37; }
 .markdown-body .md-commented { background: #fff8c5; border-radius: 3px; cursor: pointer; }
 .markdown-body .md-flash { outline: 2px solid #bf8700; outline-offset: 2px; transition: outline-color 0.3s; }
+/* WO-009 AC-5: pending word-range selection highlight while the composer is open */
+::highlight(mdprc-pending) { background-color: rgba(191, 135, 0, 0.25); }
+/* WO-009 AC-6: exact word marks for ranged comments */
+.markdown-body mark.md-comment-mark { background: #fff8c5; border-radius: 2px; cursor: pointer; padding: 0 1px; }
 .markdown-body img { cursor: pointer; }
 
 .composer { border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-bottom: 12px; background: #f6f8fa; }

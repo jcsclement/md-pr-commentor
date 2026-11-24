@@ -1,11 +1,11 @@
 // WO-007: reply in a thread, edit or delete your own comments. Every action goes straight to GitHub; a failure keeps
 // the text and shows the reason; on success the right pane reloads the file's threads (no full page reload).
 import { createContext, type FormEvent, type KeyboardEvent, useContext, useState } from "react";
-import { ApiError } from "../api";
+import { ApiError, type WordRangeOut } from "../api";
 
 export interface ThreadActionHandlers {
   reply: (threadId: number, body: string) => Promise<void>;
-  edit: (commentId: number, body: string) => Promise<void>;
+  edit: (commentId: number, body: string, range?: WordRangeOut | null) => Promise<void>;
   remove: (commentId: number) => Promise<void>;
 }
 
@@ -82,11 +82,13 @@ function InlineEditor({
 export function OwnCommentControls({
   commentId,
   body,
+  range,
   isOwn,
   children,
 }: {
   commentId: number;
   body: string;
+  range?: WordRangeOut | null;
   isOwn: boolean;
   children: React.ReactNode;
 }) {
@@ -103,7 +105,7 @@ export function OwnCommentControls({
         submitLabel="Save"
         testId="edit-editor"
         onSubmit={async (text) => {
-          await actions.edit(commentId, text);
+          await actions.edit(commentId, text, range);
           setMode("view");
         }}
         onCancel={() => setMode("view")}

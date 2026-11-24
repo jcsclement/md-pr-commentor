@@ -93,7 +93,7 @@ Edit your own review comment; 403 not_own_comment for anyone else's, without cal
 | `number` | path | integer | True |
 | `comment_id` | path | integer | True |
 
-Request body: `CommentBodyIn`
+Request body: `CommentEditIn`
 
 - **200** Successful Response: `ReplyOut`
 
@@ -201,6 +201,13 @@ An image from the repository at the PR's head commit (relative images in Markdow
 |---|---|---|
 | `body` | string | True |
 
+### CommentEditIn
+
+| Field | Type | Required |
+|---|---|---|
+| `body` | string | True |
+| `range` | WordRange | null | False |
+
 ### CommentIn
 
 | Field | Type | Required |
@@ -212,6 +219,8 @@ An image from the repository at the PR's head commit (relative images in Markdow
 | `kind` | string | False |
 | `body` | string | True |
 | `head_sha` | string | True |
+| `start_col` | integer | null | False |
+| `end_col` | integer | null | False |
 
 ### CommentOut
 
@@ -232,6 +241,7 @@ An image from the repository at the PR's head commit (relative images in Markdow
 | `clamped` | boolean | True |
 | `quote` | string | True |
 | `kind` | string | True |
+| `range` | WordRange | null | False |
 
 ### FileOut
 
@@ -285,6 +295,7 @@ An image from the repository at the PR's head commit (relative images in Markdow
 | `updated_at` | string | True |
 | `html_url` | string | True |
 | `is_own` | boolean | True |
+| `range` | WordRange | null | False |
 
 ### ThreadOut
 
@@ -306,6 +317,7 @@ An image from the repository at the PR's head commit (relative images in Markdow
 | `is_own` | boolean | True |
 | `replies` | list[ReplyOut] | True |
 | `status` | ThreadStatusOut | null | False |
+| `range` | WordRange | null | False |
 
 ### ThreadStatusOut
 
@@ -332,3 +344,10 @@ An image from the repository at the PR's head commit (relative images in Markdow
 | `type` | string | True |
 | `input` | object | False |
 | `ctx` | object | False |
+
+### WordRange
+
+| Field | Type | Required |
+|---|---|---|
+| `start` | list[object] | True |
+| `end` | list[object] | True |

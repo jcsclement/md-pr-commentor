@@ -182,7 +182,7 @@ function ReplyCard({ reply }: { reply: ThreadOut["replies"][number] }) {
           {formatRelativeTime(reply.created_at)}
         </span>
       </div>
-      <OwnCommentControls commentId={reply.id} body={reply.body} isOwn={reply.is_own}>
+      <OwnCommentControls commentId={reply.id} body={reply.body} range={reply.range} isOwn={reply.is_own}>
         <div className="comment-body markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
       </OwnCommentControls>
       <a
@@ -273,7 +273,7 @@ function ThreadCard({
         </div>
       ) : (
         <>
-          <OwnCommentControls commentId={thread.id} body={thread.body} isOwn={thread.is_own}>
+          <OwnCommentControls commentId={thread.id} body={thread.body} range={thread.range} isOwn={thread.is_own}>
             <div className="comment-body markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
           </OwnCommentControls>
           {thread.replies.length > 0 && (

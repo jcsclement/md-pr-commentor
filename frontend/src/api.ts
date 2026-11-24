@@ -45,9 +45,15 @@ export interface CommentIn {
   kind: "text" | "image";
   body: string;
   head_sha: string;
+  /** 1-based inclusive start column in Unicode code points (WO-009). */
+  start_col?: number;
+  /** 1-based exclusive end column in Unicode code points (WO-009). */
+  end_col?: number;
 }
 
 export interface CommentOut {
+  /** WO-009: exact words, when the selection had columns. */
+  range?: WordRangeOut | null;
   id: number;
   author: string;
   body: string;
@@ -65,6 +71,11 @@ export interface CommentOut {
   kind: "text" | "image";
 }
 
+export interface WordRangeOut {
+  start: [number, number];
+  end: [number, number];
+}
+
 export interface ReplyOut {
   id: number;
   author: string;
@@ -74,6 +85,7 @@ export interface ReplyOut {
   updated_at: string;
   html_url: string;
   is_own: boolean;
+  range?: WordRangeOut | null;
 }
 
 export interface ThreadStatusOut {
@@ -100,6 +112,7 @@ export interface ThreadOut {
   is_own: boolean;
   replies: ReplyOut[];
   status?: ThreadStatusOut | null;
+  range?: WordRangeOut | null;
 }
 
 export interface ThreadsResponse {
@@ -151,10 +164,10 @@ export const api = {
       `/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments/${threadId}/replies`,
       { method: "POST", body: JSON.stringify({ body }) },
     ),
-  editComment: (owner: string, repo: string, number: number, commentId: number, body: string) =>
+  editComment: (owner: string, repo: string, number: number, commentId: number, body: string, range?: WordRangeOut | null) =>
     request<ReplyOut>(`/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments/${commentId}`, {
       method: "PATCH",
-      body: JSON.stringify({ body }),
+      body: JSON.stringify(range != null ? { body, range } : { body }),
     }),
   deleteComment: (owner: string, repo: string, number: number, commentId: number) =>
     request<void>(`/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments/${commentId}`, {
