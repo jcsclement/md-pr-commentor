@@ -5,7 +5,7 @@
 | **Id** | WO-009 |
 | **Status** | in-review |
 | **Branch** | `ralph/20261123-wo009` |
-| **PR** | — |
+| **PR** | Giftlin2026/md-pr-commenter#6 |
 | **Priority** | P1 |
 | **Size** | M |
 | **Source** | Product owner request in chat, 2026-11-23 ("select and highlight the exact word/words and not the entire line when posting and viewing comments"); design answers below |
