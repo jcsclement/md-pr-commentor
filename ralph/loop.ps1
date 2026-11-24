@@ -212,7 +212,18 @@ try {
         try {
             if ($ok) {
                 git add -A
-                git commit -q -m "$summary" -m "Ralph run $RunId, iteration $i ($Mode). Unit, integration and e2e checks green." -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+                # The message goes through a file: PowerShell 5.1 mangles quotes in native-command arguments, and an
+                # agent summary often contains them (a commit then fails silently).
+                $msgFile = Join-Path $failDir "$RunId-iter$i-commit-msg.txt"
+                $msg = "$summary`n`nRalph run $RunId, iteration $i ($Mode). Unit, integration and e2e checks green.`n`nCo-Authored-By: Claude <noreply@anthropic.com>`n"
+                [System.IO.File]::WriteAllText($msgFile, $msg, (New-Object System.Text.UTF8Encoding $false))
+                $before = git rev-parse HEAD
+                git commit -q -F $msgFile
+                if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -eq $before) {
+                    Write-Report "COMMIT FAILED (git exit $LASTEXITCODE); changes left staged. Stopping."
+                    $stopReason = "commit failed"
+                    break
+                }
                 $failures = 0; $committed++
                 Write-Report "Committed: $(git log -1 --format='%h %s')"
             } else {
