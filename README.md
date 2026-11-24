@@ -33,7 +33,7 @@ copy backend\.env.example backend\.env
 
 ### OAuth App setup
 
-Sign-in requires a GitHub OAuth App:
+Sign-in requires a GitHub OAuth App (why, and what happens during sign-in: [docs/ARCHITECTURE.md — Security: login](docs/ARCHITECTURE.md#security-login)):
 
 1. Go to **GitHub → Settings → Developer settings → OAuth Apps → New OAuth App**.
 2. Set **Homepage URL** to `http://localhost:5180` (or your hosted URL).
