@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from pathlib import PurePosixPath
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+from app.auth.dependencies import get_session_provider
 from app.diff import parse_patch
-from app.providers import ProviderError, PullRequestRef, get_provider
+from app.providers import ProviderError, PullRequestRef
+from app.providers.base import CodeHostProvider
 from app.raw import IMAGE_TYPES, RAW_HEADERS, RAW_SIZE_LIMIT, image_media_type, normalize_repo_path
 
 router = APIRouter(prefix="/api", tags=["prs"])
@@ -52,8 +54,7 @@ class FileOut(BaseModel):
 
 
 @router.get("/prs", response_model=PROut, summary="Load a PR and list its changed Markdown files")
-def get_prs(url: str) -> PROut:
-    provider = get_provider()
+def get_prs(url: str, provider: CodeHostProvider = Depends(get_session_provider)) -> PROut:
     ref = provider.parse_url(url)
     pr = provider.get_pull_request(ref)
     files, truncated = provider.list_changed_files(ref)
@@ -92,8 +93,9 @@ def get_prs(url: str) -> PROut:
     response_model=FileOut,
     summary="Fetch a Markdown file at the PR's head commit",
 )
-def get_file_view(owner: str, repo: str, number: int, path: str) -> FileOut:
-    provider = get_provider()
+def get_file_view(
+    owner: str, repo: str, number: int, path: str, provider: CodeHostProvider = Depends(get_session_provider)
+) -> FileOut:
     ref = PullRequestRef(owner=owner, repo=repo, number=number)
     pr = provider.get_pull_request(ref)
     files, _ = provider.list_changed_files(ref)
@@ -132,10 +134,11 @@ def get_file_view(owner: str, repo: str, number: int, path: str) -> FileOut:
         415: {"description": "unsupported_media_type: not an image"},
     },
 )
-def get_raw_image(owner: str, repo: str, number: int, path: str) -> Response:
+def get_raw_image(
+    owner: str, repo: str, number: int, path: str, provider: CodeHostProvider = Depends(get_session_provider)
+) -> Response:
     clean = normalize_repo_path(path)
     media_type = image_media_type(clean)
-    provider = get_provider()
     ref = PullRequestRef(owner=owner, repo=repo, number=number)
     pr = provider.get_pull_request(ref)
     data = provider.get_raw(ref, clean, pr.head_sha)

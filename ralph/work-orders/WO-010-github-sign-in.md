@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-010 |
-| **Status** | approved |
+| **Status** | in-production |
 | **Branch** | — |
 | **PR** | — |
 | **Priority** | P1 |
@@ -49,15 +49,15 @@ Verified 2026-11-23 on `main` (`85776ee`):
 
 | Id | Criterion | How it is checked | Done |
 |---|---|---|---|
-| AC-1 | `/api/auth/login` redirects to GitHub's authorize URL with `client_id`, the callback `redirect_uri`, `scope=repo` and a fresh `state`; `next` is kept only when it is a same-app relative path | unit + integration (`github_client` / MockTransport for github.com) | |
-| AC-2 | `/api/auth/callback`: valid `state` + `code` → token exchanged, `GET /user` read, session created, `mdprc_session` cookie set with HttpOnly, SameSite=Lax, Path=/, Max-Age 8 h (Secure for https), redirect to `next`; bad / reused / expired `state`, `error=access_denied`, or a failed exchange → redirect to `/?auth_error=<code>` and no session | integration | |
-| AC-3 | `GET /api/auth/me` returns `{login, name, avatar_url}` for a session, 401 `not_signed_in` otherwise; `POST /api/auth/logout` ends the session and clears the cookie; an expired session is 401 | integration | |
-| AC-4 | Every other `/api` route uses the signed-in user's token (provider per session, its own author cache); without a session they return 401 `not_signed_in` — unless `ALLOW_ENV_TOKEN=true`, then the `.env` token is used; `/api/health` stays open | integration (two sessions post as two users; anonymous 401; fallback) | |
-| AC-5 | State-changing requests with a foreign `Origin` are 403 `cross_site_request`; same-origin and no-Origin requests pass | integration | |
-| AC-6 | No token, code, state or client secret appears in any API response, log line, observability record or the HTML/JS sent to the browser | integration (assert across responses + recorder) | |
-| AC-7 | Fake provider: `/api/auth/login` signs in as `fake-reviewer` (or `?as=`) without any network call | integration + e2e | |
+| AC-1 | `/api/auth/login` redirects to GitHub's authorize URL with `client_id`, the callback `redirect_uri`, `scope=repo` and a fresh `state`; `next` is kept only when it is a same-app relative path | unit + integration (`github_client` / MockTransport for github.com) | ✅ |
+| AC-2 | `/api/auth/callback`: valid `state` + `code` → token exchanged, `GET /user` read, session created, `mdprc_session` cookie set with HttpOnly, SameSite=Lax, Path=/, Max-Age 8 h (Secure for https), redirect to `next`; bad / reused / expired `state`, `error=access_denied`, or a failed exchange → redirect to `/?auth_error=<code>` and no session | integration | ✅ |
+| AC-3 | `GET /api/auth/me` returns `{login, name, avatar_url}` for a session, 401 `not_signed_in` otherwise; `POST /api/auth/logout` ends the session and clears the cookie; an expired session is 401 | integration | ✅ |
+| AC-4 | Every other `/api` route uses the signed-in user's token (provider per session, its own author cache); without a session they return 401 `not_signed_in` — unless `ALLOW_ENV_TOKEN=true`, then the `.env` token is used; `/api/health` stays open | integration (two sessions post as two users; anonymous 401; fallback) | ✅ |
+| AC-5 | State-changing requests with a foreign `Origin` are 403 `cross_site_request`; same-origin and no-Origin requests pass | integration | ✅ |
+| AC-6 | No token, code, state or client secret appears in any API response, log line, observability record or the HTML/JS sent to the browser | integration (assert across responses + recorder) | ✅ |
+| AC-7 | Fake provider: `/api/auth/login` signs in as `fake-reviewer` (or `?as=`) without any network call | integration + e2e | ✅ |
 | AC-8 | Login screen when signed out (and the OAuth-not-configured message when it isn't set up); after sign-in the user lands back on the same PR link and file; header shows the user and Sign out; Sign out returns to the login screen; an expired session (401) brings the login screen back with the PR link kept | vitest (auth state) + e2e `e2e/auth.spec.ts` | |
-| AC-9 | Comments, replies, edits and deletes are attributed to the signed-in user (`is_own` per session); a second fake user can't edit the first user's comment (403) | integration + e2e | |
+| AC-9 | Comments, replies, edits and deletes are attributed to the signed-in user (`is_own` per session); a second fake user can't edit the first user's comment (403) | integration + e2e | ✅ (backend) |
 | AC-10 | `README.md` and `backend/.env.example` explain registering the OAuth App (homepage + callback URL, scopes) and the new settings | review | |
 | AC-11 | Manual check (product owner): register the OAuth App, sign in with GitHub, post a comment on a real PR — it is attributed to the signed-in account; Sign out works | checklist in the PR description | |
 | AC-12 | Fast checks and e2e green; API docs regenerated | standard checks | |

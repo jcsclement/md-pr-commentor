@@ -9,6 +9,10 @@ Errors use one envelope: `{"error": {"code": "...", "message": "..."}}`.
 
 | Method | Path | Summary |
 |---|---|---|
+| `GET` | `/api/auth/callback` | GitHub OAuth callback: exchange code, start session |
+| `GET` | `/api/auth/login` | Start GitHub OAuth flow or sign in immediately (fake provider) |
+| `POST` | `/api/auth/logout` | End the session and clear the session cookie |
+| `GET` | `/api/auth/me` | Return the signed-in user, 401 when not signed in |
 | `GET` | `/api/health` | Liveness, provider in use and whether a token is set |
 | `GET` | `/api/observability/calls` | Recent recorded calls, newest first |
 | `GET` | `/api/prs` | Load a PR and list its changed Markdown files |
@@ -19,6 +23,45 @@ Errors use one envelope: `{"error": {"code": "...", "message": "..."}}`.
 | `POST` | `/api/prs/{owner}/{repo}/{number}/comments/{comment_id}/replies` | Reply in a review thread (comment_id = the thread's root comment) (WO-007) |
 | `GET` | `/api/prs/{owner}/{repo}/{number}/file` | Fetch a Markdown file at the PR's head commit |
 | `GET` | `/api/prs/{owner}/{repo}/{number}/raw` | An image from the repository at the PR's head commit (relative images in Markdown; private repos too) |
+
+### `GET /api/auth/callback`
+
+GitHub OAuth callback: exchange code, start session
+
+| Parameter | In | Type | Required |
+|---|---|---|---|
+| `code` | query | string | False |
+| `state` | query | string | False |
+| `error` | query | string | False |
+
+- **200** Successful Response
+
+- **422** Validation Error: `HTTPValidationError`
+
+### `GET /api/auth/login`
+
+Start GitHub OAuth flow or sign in immediately (fake provider)
+
+| Parameter | In | Type | Required |
+|---|---|---|---|
+| `next` | query | string | False |
+| `as` | query | string | False |
+
+- **200** Successful Response
+
+- **422** Validation Error: `HTTPValidationError`
+
+### `POST /api/auth/logout`
+
+End the session and clear the session cookie
+
+- **200** Successful Response
+
+### `GET /api/auth/me`
+
+Return the signed-in user, 401 when not signed in
+
+- **200** Successful Response: `MeOut`
 
 ### `GET /api/health`
 
@@ -268,6 +311,14 @@ An image from the repository at the PR's head commit (relative images in Markdow
 | `version` | string | True |
 | `provider` | string | True |
 | `token_configured` | boolean | True |
+
+### MeOut
+
+| Field | Type | Required |
+|---|---|---|
+| `login` | string | True |
+| `name` | string | True |
+| `avatar_url` | string | True |
 
 ### PROut
 

@@ -84,7 +84,6 @@ _ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"
 _ROUTE_FILES = "/repos/{owner}/{repo}/pulls/{number}/files"
 _ROUTE_CONTENTS = "/repos/{owner}/{repo}/contents/{path}"
 _ROUTE_COMMENTS = "/repos/{owner}/{repo}/pulls/{number}/comments"
-_FAKE_USER = "fake-reviewer"
 _ROUTE_REPLY = "/repos/{owner}/{repo}/pulls/{number}/comments/{comment_id}/replies"
 _ROUTE_COMMENT = "/repos/{owner}/{repo}/pulls/comments/{comment_id}"
 
@@ -95,9 +94,23 @@ def _load_json(name: str):
     return json.loads((_FIXTURES_DIR / name).read_text(encoding="utf-8"))
 
 
+class FakeCommentState:
+    """Mutable comment state shared across FakeProvider instances within one app (WO-010)."""
+
+    def __init__(self) -> None:
+        self.comments: list = []  # (key, head_sha, ReviewComment)
+        self.replies: list = []  # (key, parent_id, CommentReply)
+        self.edits: dict = {}  # {(key, comment_id): new_body}
+        self.deleted: set = set()  # {(key, comment_id)}
+
+
 class FakeProvider(CodeHostProvider):
     name = "fake"
     configured = True
+
+    def __init__(self, login: str = "fake-reviewer", comment_state: FakeCommentState | None = None) -> None:
+        self._login = login
+        self._state = comment_state if comment_state is not None else FakeCommentState()
 
     def parse_url(self, url: str) -> PullRequestRef:
         # The fake serves GitHub-style links, so it accepts exactly what the real provider accepts.
@@ -172,17 +185,16 @@ class FakeProvider(CodeHostProvider):
     def create_comment(
         self, ref: PullRequestRef, path: str, head_sha: str, anchor: CommentAnchor, body: str
     ) -> ReviewComment:
-        """Kept in memory for the life of this provider (one test, or one e2e backend process)."""
+        """Kept in shared state for the life of the app (one test, or one e2e backend process)."""
         key = (ref.owner, ref.repo, ref.number)
         with record_call(self.name, "POST", _ROUTE_COMMENTS) as rec:
             if key not in _PR_FIXTURES:
                 rec.status = 404
                 raise ProviderError(404, "pr_not_found", "Pull request not found or the token can't see it.")
-            comments = self.__dict__.setdefault("_comments", [])
-            cid = 1000 + len(comments) + 1
+            cid = 1000 + len(self._state.comments) + 1
             comment = ReviewComment(
                 id=cid,
-                author=_FAKE_USER,
+                author=self._login,
                 body=body,
                 created_at="2026-11-22T12:00:00Z",
                 html_url=f"https://github.com/{ref.owner}/{ref.repo}/pull/{ref.number}#discussion_r{cid}",
@@ -191,7 +203,7 @@ class FakeProvider(CodeHostProvider):
                 line=anchor.line if anchor.kind == "line" else None,
                 subject_type=anchor.kind,
             )
-            comments.append((key, head_sha, comment))
+            self._state.comments.append((key, head_sha, comment))
             rec.status = 201
             return comment
 
@@ -206,9 +218,7 @@ class FakeProvider(CodeHostProvider):
             flat: list[dict] = _load_json(fixture_file) if fixture_file else []
             rec.status = 200
 
-        # Append any comments created via create_comment in this session.
-        in_memory: list[tuple] = self.__dict__.get("_comments", [])
-        for mem_key, _sha, rc in in_memory:
+        for mem_key, _sha, rc in self._state.comments:
             if mem_key != key:
                 continue
             line = rc.line
@@ -231,8 +241,7 @@ class FakeProvider(CodeHostProvider):
                 }
             )
 
-        # WO-007: replies, edits and deletions made in this process.
-        for mem_key, parent_id, r in self.__dict__.get("_replies", []):
+        for mem_key, parent_id, r in self._state.replies:
             if mem_key == key:
                 flat.append(
                     {
@@ -246,24 +255,25 @@ class FakeProvider(CodeHostProvider):
                         "path": "",
                     }
                 )
-        edits: dict = self.__dict__.get("_edits", {})
-        deleted: set = self.__dict__.get("_deleted", set())
-        flat = [dict(c, body=edits.get((key, c["id"]), c["body"])) for c in flat if (key, c["id"]) not in deleted]
-        return _build_threads(flat, _FAKE_USER)
+        flat = [
+            dict(c, body=self._state.edits.get((key, c["id"]), c["body"]))
+            for c in flat
+            if (key, c["id"]) not in self._state.deleted
+        ]
+        return _build_threads(flat, self._login)
 
     # ---- WO-007 ----------------------------------------------------------------------------------------------------
 
     def _all_comments(self, key: tuple) -> dict[int, dict]:
         fixture_file = _COMMENT_FIXTURES.get(key)
         flat = {c["id"]: c for c in (_load_json(fixture_file) if fixture_file else [])}
-        for mem_key, _sha, rc in self.__dict__.get("_comments", []):
+        for mem_key, _sha, rc in self._state.comments:
             if mem_key == key:
                 flat[rc.id] = {"id": rc.id, "user": {"login": rc.author}, "body": rc.body}
-        for mem_key, _parent, r in self.__dict__.get("_replies", []):
+        for mem_key, _parent, r in self._state.replies:
             if mem_key == key:
                 flat[r.id] = {"id": r.id, "user": {"login": r.author}, "body": r.body}
-        deleted: set = self.__dict__.get("_deleted", set())
-        return {cid: c for cid, c in flat.items() if (key, cid) not in deleted}
+        return {cid: c for cid, c in flat.items() if (key, cid) not in self._state.deleted}
 
     def _existing(self, ref: PullRequestRef, comment_id: int) -> dict:
         key = (ref.owner, ref.repo, ref.number)
@@ -275,17 +285,16 @@ class FakeProvider(CodeHostProvider):
         return comment
 
     def is_own_comment(self, ref: PullRequestRef, comment_id: int) -> bool:
-        return (self._existing(ref, comment_id).get("user") or {}).get("login") == _FAKE_USER
+        return (self._existing(ref, comment_id).get("user") or {}).get("login") == self._login
 
     def reply(self, ref: PullRequestRef, comment_id: int, body: str) -> CommentReply:
         key = (ref.owner, ref.repo, ref.number)
         with record_call(self.name, "POST", _ROUTE_REPLY) as rec:
             self._existing(ref, comment_id)
-            replies = self.__dict__.setdefault("_replies", [])
-            rid = 5000 + len(replies) + 1
+            rid = 5000 + len(self._state.replies) + 1
             reply = CommentReply(
                 id=rid,
-                author=_FAKE_USER,
+                author=self._login,
                 author_avatar_url="",
                 body=body,
                 created_at="2026-11-23T12:00:00Z",
@@ -293,7 +302,7 @@ class FakeProvider(CodeHostProvider):
                 html_url=f"https://github.com/{ref.owner}/{ref.repo}/pull/{ref.number}#discussion_r{rid}",
                 is_own=True,
             )
-            replies.append((key, comment_id, reply))
+            self._state.replies.append((key, comment_id, reply))
             rec.status = 201
             return reply
 
@@ -301,7 +310,7 @@ class FakeProvider(CodeHostProvider):
         key = (ref.owner, ref.repo, ref.number)
         with record_call(self.name, "PATCH", _ROUTE_COMMENT) as rec:
             comment = self._existing(ref, comment_id)
-            self.__dict__.setdefault("_edits", {})[(key, comment_id)] = body
+            self._state.edits[(key, comment_id)] = body
             rec.status = 200
             return CommentReply(
                 id=comment_id,
@@ -318,7 +327,7 @@ class FakeProvider(CodeHostProvider):
         key = (ref.owner, ref.repo, ref.number)
         with record_call(self.name, "DELETE", _ROUTE_COMMENT) as rec:
             self._existing(ref, comment_id)
-            self.__dict__.setdefault("_deleted", set()).add((key, comment_id))
+            self._state.deleted.add((key, comment_id))
             rec.status = 204
 
     def list_thread_status(self, ref: PullRequestRef) -> list[ThreadStatus]:
