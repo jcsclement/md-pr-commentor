@@ -2,7 +2,7 @@
 
 Written by `.\ralph\loop.ps1 -Mode plan` from the `approved` work orders; updated by every build iteration.
 Every item that changes source adds or changes unit and/or integration tests; the last item of each work order
-proves its test-layer AC. Finished items and their notes are in `ralph/DONE.md` (the build station doesn't read it). `- [ ]` open · `- [x]` done · `- [!]` blocked (`NEEDS HUMAN: …`).
+proves its test-layer AC. Finished items and their notes are in `ralph/DONE.md` (the build station doesn't read it). `- [ ]` open · `- [x]` done · `- [blocked]` blocked (`NEEDS HUMAN: …`; older items may show `[!]`).
 
 ## WO-011 — Mermaid diagrams
 
