@@ -1,0 +1,59 @@
+[
+  {
+    "id": 1701,
+    "in_reply_to_id": null,
+    "user": {
+      "login": "alice",
+      "avatar_url": ""
+    },
+    "body": "> Render file\n\nShould this say which renderer?\n\n<!-- mdprc:{\"v\":1,\"start\":[8,16],\"end\":[8,30]} -->",
+    "created_at": "2026-11-23T10:00:00Z",
+    "updated_at": "2026-11-23T10:00:00Z",
+    "html_url": "https://github.com/octo/handbook/pull/17#discussion_r1701",
+    "path": "docs/diagrams.md",
+    "subject_type": "line",
+    "start_line": null,
+    "line": 8,
+    "original_line": 8,
+    "position": 8,
+    "original_position": 8
+  },
+  {
+    "id": 1702,
+    "in_reply_to_id": null,
+    "user": {
+      "login": "alice",
+      "avatar_url": ""
+    },
+    "body": "> App->>GH: Post review comment\n\nRetry on 502?",
+    "created_at": "2026-11-23T10:00:00Z",
+    "updated_at": "2026-11-23T10:00:00Z",
+    "html_url": "https://github.com/octo/handbook/pull/17#discussion_r1702",
+    "path": "docs/diagrams.md",
+    "subject_type": "line",
+    "start_line": null,
+    "line": 21,
+    "original_line": 21,
+    "position": 21,
+    "original_position": 21
+  },
+  {
+    "id": 1703,
+    "in_reply_to_id": null,
+    "user": {
+      "login": "alice",
+      "avatar_url": ""
+    },
+    "body": "> classDiagram\n\nAdd the fake provider here too.",
+    "created_at": "2026-11-23T10:00:00Z",
+    "updated_at": "2026-11-23T10:00:00Z",
+    "html_url": "https://github.com/octo/handbook/pull/17#discussion_r1703",
+    "path": "docs/diagrams.md",
+    "subject_type": "line",
+    "start_line": 28,
+    "line": 35,
+    "original_line": 35,
+    "position": 35,
+    "original_position": 35
+  }
+]

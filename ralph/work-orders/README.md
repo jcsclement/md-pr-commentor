@@ -21,11 +21,12 @@ or PR is created (`wo-dashboard.ps1 --record` fills in PRs it finds for a record
 | [WO-007](WO-007-reply-edit-delete.md) | Reply to review threads, and edit or delete your own comments | 7, 8 | S | in-review (merged) | none |
 | [WO-008](WO-008-comment-status.md) | Show each comment thread's status in the right pane, kept current automatically | 7, 9 | M | in-review (merged) | none |
 | [WO-009](WO-009-precise-word-comments.md) | Comment on exact words — select, post and see highlighted only the words, not whole lines | 6, 7 | M | in-review (merged) | none |
-| [WO-010](WO-010-github-sign-in.md) | Sign in with GitHub — a login screen, per-browser sessions, comments post as the signed-in user | 1, 8 | M | approved | none |
+| [WO-010](WO-010-github-sign-in.md) | Sign in with GitHub — a login screen, per-browser sessions, comments post as the signed-in user | 1, 8 | M | in-review (merged) | none |
+| [WO-011](WO-011-mermaid-diagrams.md) | Mermaid diagrams — render ```mermaid blocks as diagrams; comment on a diagram or a single node; source toggle, zoom and pan | 3, 5, 9 | L | approved | none |
 
 Features (product owner, 2026-11-22): 1 web app · 2 PR link input · 3 three-pane layout · 4 left pane lists changed
 `.md` files · 5 middle pane renders the selected file read-only · 6 select text or an image and comment · 7 comments in
 the right pane · 8 comments posted to and visible on the GitHub PR · 9 comment status in the right pane (resolved,
 outdated, posting / failed, replies and last activity; added 2026-11-22).
 
-Build order: WO-002 … WO-009 merged (PRs #1, #3–#7). Next: WO-010 (sign in with GitHub). Manual checks on a real PR: WO-005 AC-8, WO-008 AC-9, WO-009 AC-10, WO-010 AC-11.
+Build order: WO-002 … WO-010 merged (PRs #1, #3–#9). Next: WO-011 (mermaid diagrams). Manual checks on a real PR: WO-005 AC-8, WO-008 AC-9, WO-009 AC-10, WO-010 AC-11, WO-011 AC-11.
