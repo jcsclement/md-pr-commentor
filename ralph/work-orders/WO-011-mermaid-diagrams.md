@@ -54,11 +54,11 @@ Verified 2026-11-23 on `main` (`25e0765`):
 | AC-3 | Diagram / Source toggle per diagram; Source shows the highlighted code, selectable, with WO-009 word marks; toggling back shows the same diagram | vitest (component) + e2e | ✅ |
 | AC-4 | A syntax error shows the source with "Diagram could not be rendered: …"; the other diagrams in the file still render | vitest + e2e | ✅ |
 | AC-5 | Diagrams fit the pane width; −/+/Fit change the zoom in 25 % steps within 50 %–400 %; when zoomed, dragging pans and does not open the composer | vitest (zoom state) + e2e | ✅ |
-| AC-6 | Clicking the diagram background opens the composer anchored to the fence's lines with the diagram quote; posting creates a comment on those lines | vitest `selection.test.ts` (`anchorFromDiagram`) + e2e | |
-| AC-7 | `diagramNodes.ts` maps flowchart nodes (all shapes, chained edges `A --> B --> C`, edge labels, `subgraph`, comments `%%`) and sequence participants (`participant X as Y`, `actor`, implicit) and messages to (line, columns, label) | vitest `src/markdown/diagramNodes.test.ts` | |
-| AC-8 | Clicking a flowchart node or a sequence participant/message opens the composer with "line N, columns a–b" and the node label as quote; the posted comment carries the WO-009 range | e2e | |
+| AC-6 | Clicking the diagram background opens the composer anchored to the fence's lines with the diagram quote; posting creates a comment on those lines | vitest `selection.test.ts` (`anchorFromDiagram`) + e2e | ✅ |
+| AC-7 | `diagramNodes.ts` maps flowchart nodes (all shapes, chained edges `A --> B --> C`, edge labels, `subgraph`, comments `%%`) and sequence participants (`participant X as Y`, `actor`, implicit) and messages to (line, columns, label) | vitest `src/markdown/diagramNodes.test.ts` | ✅ |
+| AC-8 | Clicking a flowchart node or a sequence participant/message opens the composer with "line N, columns a–b" and the node label as quote; the posted comment carries the WO-009 range | e2e | ✅ |
 | AC-9 | Existing comments show on the diagram: a ranged comment marks exactly its node; an unranged comment on a node line marks that line's nodes; others tint the diagram; clicking a marked node focuses the thread and a thread card scrolls to and flashes its node | vitest `highlights.test.ts` (SVG fixtures) + e2e on the fixture PR | |
-| AC-10 | Unsupported diagram types (e.g. `classDiagram`) render and take whole-diagram comments only | e2e | |
+| AC-10 | Unsupported diagram types (e.g. `classDiagram`) render and take whole-diagram comments only | e2e | ✅ |
 | AC-11 | Manual check (product owner): open a real PR with a mermaid diagram; it shows as a diagram; comment on one node; GitHub shows a normal line comment on that node's line | checklist in the PR description | |
 | AC-12 | Fast checks and e2e green; no new network calls (mermaid is bundled; the e2e network guard stays on); production build ok with mermaid in its own chunk | standard checks | |
 | AC-13 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` + `scripts\e2e.ps1` (hermetic fixture) | |

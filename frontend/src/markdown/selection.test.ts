@@ -2,7 +2,7 @@
 // Unit tests: selection / image → source lines (WO-005, AC-1), on real rendered HTML.
 import { describe, expect, it } from "vitest";
 import { renderMarkdown } from "./render";
-import { anchorFromImage, anchorFromSelection, narrowToText } from "./selection";
+import { anchorFromDiagram, anchorFromImage, anchorFromSelection, narrowToText } from "./selection";
 
 const SOURCE = [
   "# Title", // 1
@@ -119,6 +119,36 @@ describe("anchorFromSelection (AC-1)", () => {
     range.selectNodeContents(outside);
     window.getSelection()!.addRange(range);
     expect(anchorFromSelection(root, window.getSelection(), SOURCE)).toBeNull();
+  });
+});
+
+describe("anchorFromDiagram (AC-6)", () => {
+  it("returns fence line range with diagram type as quote, kind='image'", () => {
+    const anchor = anchorFromDiagram(5, 11, "flowchart LR\n    A --> B");
+    expect(anchor).toEqual({ start: 5, end: 11, quote: "flowchart", kind: "image" });
+  });
+
+  it("preserves the original type keyword case", () => {
+    const anchor = anchorFromDiagram(15, 24, "sequenceDiagram\n    A->>B: msg");
+    expect(anchor.quote).toBe("sequenceDiagram");
+  });
+
+  it("skips leading %% comment lines to find the type", () => {
+    const anchor = anchorFromDiagram(1, 5, "%% comment\nflowchart TD");
+    expect(anchor.quote).toBe("flowchart");
+  });
+
+  it("falls back to 'mermaid diagram' for empty source", () => {
+    const anchor = anchorFromDiagram(1, 2, "");
+    expect(anchor.quote).toBe("mermaid diagram");
+    expect(anchor.kind).toBe("image");
+  });
+
+  it("classDiagram keyword preserved as-is", () => {
+    const anchor = anchorFromDiagram(28, 35, "classDiagram\n    class Foo");
+    expect(anchor.quote).toBe("classDiagram");
+    expect(anchor.start).toBe(28);
+    expect(anchor.end).toBe(35);
   });
 });
 

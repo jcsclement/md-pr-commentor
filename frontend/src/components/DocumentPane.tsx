@@ -235,6 +235,12 @@ export function DocumentPane({
     }
   }
 
+  // Stable ref to placeFab so the MermaidDiagram onAnchor callback always uses the current closure.
+  const placeFabRef = useRef<((anchor: SourceAnchor, rect: DOMRect, domRange: Range | null) => void) | null>(null);
+  useLayoutEffect(() => {
+    placeFabRef.current = placeFab;
+  });
+
   // WO-011: after the HTML is set, mount a MermaidDiagram React root into each .md-mermaid div.
   useLayoutEffect(() => {
     const article = articleRef.current;
@@ -256,6 +262,7 @@ export function DocumentPane({
           lineStart={lineStart}
           lineEnd={lineEnd}
           highlightedSourceHtml={highlightedSourceHtml}
+          onAnchor={(anchor, rect) => { placeFabRef.current?.(anchor, rect, null); }}
         />,
       );
       return root;

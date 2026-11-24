@@ -1,6 +1,9 @@
 // WO-011 AC-3..AC-5: per-diagram render, Diagram/Source toggle, error fallback, zoom and pan.
-import { useEffect, useRef, useState } from "react";
+// WO-011 AC-6..AC-8: SVG node tagging; diagram-background and node-click anchors.
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { parseDiagramNodes, tagSvgNodes } from "../markdown/diagramNodes";
 import { renderMermaid } from "../markdown/mermaid";
+import { anchorFromDiagram, type SourceAnchor } from "../markdown/selection";
 
 export interface MermaidDiagramProps {
   id: string;
@@ -9,6 +12,8 @@ export interface MermaidDiagramProps {
   lineEnd: number;
   /** outerHTML of the highlighted <pre> from renderMarkdown; shown in Source view. */
   highlightedSourceHtml: string;
+  /** Called when the user clicks a node or the diagram background (AC-6/AC-8). */
+  onAnchor?: (anchor: SourceAnchor, rect: DOMRect) => void;
 }
 
 type View = "diagram" | "source";
@@ -19,13 +24,15 @@ const ZOOM_MIN = 50;
 const ZOOM_MAX = 400;
 const PAN_THRESHOLD = 4;
 
-export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSourceHtml }: MermaidDiagramProps) {
+export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSourceHtml, onAnchor }: MermaidDiagramProps) {
   const [view, setView] = useState<View>("diagram");
   const [diagState, setDiagState] = useState<DiagramState>({ kind: "loading" });
   const [zoom, setZoom] = useState(100);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const dragOrigin = useRef<{ clientX: number; clientY: number; panX: number; panY: number } | null>(null);
   const didPan = useRef(false);
+  const pannedRef = useRef(false);
+  const innerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -39,6 +46,15 @@ export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSour
     );
     return () => { alive = false; };
   }, [id, source]);
+
+  // Tag SVG elements with node position data after rendering (AC-7).
+  useLayoutEffect(() => {
+    if (diagState.kind !== "ready" || !innerRef.current) return;
+    const svgEl = innerRef.current.querySelector("svg");
+    if (!svgEl) return;
+    const nodes = parseDiagramNodes(source, lineStart);
+    tagSvgNodes(svgEl, nodes);
+  }, [diagState, source, lineStart]);
 
   function handleZoomIn() { setZoom((z) => Math.min(z + ZOOM_STEP, ZOOM_MAX)); }
   function handleZoomOut() { setZoom((z) => Math.max(z - ZOOM_STEP, ZOOM_MIN)); }
@@ -62,6 +78,7 @@ export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSour
   }
 
   function onMouseUp(e: React.MouseEvent) {
+    pannedRef.current = didPan.current;
     if (didPan.current) e.stopPropagation();
     dragOrigin.current = null;
     didPan.current = false;
@@ -71,6 +88,30 @@ export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSour
     if (didPan.current) e.stopPropagation();
     dragOrigin.current = null;
     didPan.current = false;
+  }
+
+  function onDiagramClick(e: React.MouseEvent<HTMLDivElement>) {
+    e.stopPropagation();
+    if (pannedRef.current) {
+      pannedRef.current = false;
+      return;
+    }
+    if (!onAnchor) return;
+    const target = e.target as Element;
+    const nodeEl = target.closest("[data-mdprc-node]");
+    if (nodeEl instanceof Element) {
+      const anchor: SourceAnchor = {
+        start: Number(nodeEl.getAttribute("data-line")),
+        end: Number(nodeEl.getAttribute("data-line")),
+        startCol: Number(nodeEl.getAttribute("data-start-col")),
+        endCol: Number(nodeEl.getAttribute("data-end-col")),
+        quote: nodeEl.getAttribute("data-mdprc-node") ?? "",
+        kind: "text",
+      };
+      onAnchor(anchor, nodeEl.getBoundingClientRect());
+    } else {
+      onAnchor(anchorFromDiagram(lineStart, lineEnd, source), e.currentTarget.getBoundingClientRect());
+    }
   }
 
   const isError = diagState.kind === "error";
@@ -151,8 +192,10 @@ export function MermaidDiagram({ id, source, lineStart, lineEnd, highlightedSour
           onMouseMove={onMouseMove}
           onMouseUp={onMouseUp}
           onMouseLeave={onMouseLeave}
+          onClick={onDiagramClick}
         >
           <div
+            ref={innerRef}
             className="mermaid-diagram-inner"
             style={
               zoom !== 100

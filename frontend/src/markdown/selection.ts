@@ -73,6 +73,19 @@ export function anchorFromSelection(root: Element, selection: Selection | null, 
   return { start, end, quote, kind: "text" };
 }
 
+/** The source anchor for a whole mermaid diagram: the fence's lines, quoted by diagram type (AC-6). */
+export function anchorFromDiagram(lineStart: number, lineEnd: number, source: string): SourceAnchor {
+  let quote = "mermaid diagram";
+  for (const line of source.split("\n")) {
+    const t = line.trim();
+    if (t && !t.startsWith("%%")) {
+      quote = t.split(/\s+/)[0] ?? "mermaid diagram";
+      break;
+    }
+  }
+  return { start: lineStart, end: lineEnd, quote, kind: "image" };
+}
+
 /** The source anchor for an image: its own line(s), quoted by alt text or file name. */
 export function anchorFromImage(img: HTMLImageElement, root: Element, source: string): SourceAnchor | null {
   const block = blockOf(img, root);
