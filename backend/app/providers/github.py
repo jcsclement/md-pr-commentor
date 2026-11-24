@@ -301,6 +301,9 @@ class GitHubProvider(CodeHostProvider):
             self.__dict__["_author_cache"] = {}
         return self.__dict__["_author_cache"]
 
+    def current_login(self) -> str:
+        return self._get_self_login()
+
     def is_own_comment(self, ref: PullRequestRef, comment_id: int) -> bool:
         login = self._get_self_login()
         if comment_id not in self._authors:

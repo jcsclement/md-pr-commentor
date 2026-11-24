@@ -1010,7 +1010,7 @@
     },
     "/api/auth/me": {
       "get": {
-        "description": "AC-3.",
+        "description": "AC-3. Without a session, ALLOW_ENV_TOKEN=true signs the browser in as the token's user (AC-4 fallback),\nso the UI works before an OAuth App is registered.",
         "operationId": "auth_me_api_auth_me_get",
         "responses": {
           "200": {

@@ -294,6 +294,9 @@ class FakeProvider(CodeHostProvider):
             raise ProviderError(404, "comment_not_found", "That comment no longer exists on GitHub.")
         return comment
 
+    def current_login(self) -> str:
+        return self._login
+
     def is_own_comment(self, ref: PullRequestRef, comment_id: int) -> bool:
         return (self._existing(ref, comment_id).get("user") or {}).get("login") == self._login
 

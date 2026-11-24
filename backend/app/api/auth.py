@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
-from app.auth.dependencies import validate_next
+from app.auth.dependencies import get_session_provider, validate_next
 from app.config import get_settings
 from app.providers import ProviderError
 
@@ -107,14 +107,16 @@ class MeOut(BaseModel):
 
 @router.get("/me", response_model=MeOut, summary="Return the signed-in user, 401 when not signed in")
 async def auth_me(request: Request) -> MeOut:
-    """AC-3."""
+    """AC-3. Without a session, ALLOW_ENV_TOKEN=true signs the browser in as the token's user (AC-4 fallback),
+    so the UI works before an OAuth App is registered."""
     sid = request.cookies.get(_COOKIE_NAME)
-    if not sid:
-        raise ProviderError(401, "not_signed_in", "Not signed in.")
-    session = request.app.state.session_store.get_session(sid)
-    if session is None:
-        raise ProviderError(401, "not_signed_in", "Session expired or not found.")
-    return MeOut(login=session.login, name=session.name, avatar_url=session.avatar_url)
+    session = request.app.state.session_store.get_session(sid) if sid else None
+    if session is not None:
+        return MeOut(login=session.login, name=session.name, avatar_url=session.avatar_url)
+    if get_settings().allow_env_token:
+        login = get_session_provider(request).current_login()  # 401 not_signed_in when there is no token either
+        return MeOut(login=login, name=login, avatar_url="")
+    raise ProviderError(401, "not_signed_in", "Not signed in." if not sid else "Session expired or not found.")
 
 
 @router.post("/logout", summary="End the session and clear the session cookie")
