@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-011 |
-| **Status** | approved |
+| **Status** | in-production |
 | **Branch** | — |
 | **PR** | — |
 | **Priority** | P1 |
@@ -49,11 +49,11 @@ Verified 2026-11-23 on `main` (`25e0765`):
 
 | Id | Criterion | How it is checked | Done |
 |---|---|---|---|
-| AC-1 | A ```` ```mermaid ```` fence renders as `div.md-mermaid` with its source lines and the highlighted source inside; other fences (incl. ```` ```python ````) are unchanged; changed-line marks still apply | vitest `src/markdown/render.test.ts` | |
-| AC-2 | The renderer (lazy `import("mermaid")`, strict config, injectable for tests) turns each block into a sanitised SVG: a label containing `<img src=x onerror=…>` or `<script>` yields no script, handler or `foreignObject`; files without mermaid never load the module | vitest `src/markdown/mermaid.test.ts` (fake renderer) + e2e (no mermaid chunk requested for a file without diagrams) | |
-| AC-3 | Diagram / Source toggle per diagram; Source shows the highlighted code, selectable, with WO-009 word marks; toggling back shows the same diagram | vitest (component) + e2e | |
-| AC-4 | A syntax error shows the source with "Diagram could not be rendered: …"; the other diagrams in the file still render | vitest + e2e | |
-| AC-5 | Diagrams fit the pane width; −/+/Fit change the zoom in 25 % steps within 50 %–400 %; when zoomed, dragging pans and does not open the composer | vitest (zoom state) + e2e | |
+| AC-1 | A ```` ```mermaid ```` fence renders as `div.md-mermaid` with its source lines and the highlighted source inside; other fences (incl. ```` ```python ````) are unchanged; changed-line marks still apply | vitest `src/markdown/render.test.ts` | ✅ |
+| AC-2 | The renderer (lazy `import("mermaid")`, strict config, injectable for tests) turns each block into a sanitised SVG: a label containing `<img src=x onerror=…>` or `<script>` yields no script, handler or `foreignObject`; files without mermaid never load the module | vitest `src/markdown/mermaid.test.ts` (fake renderer) + e2e (no mermaid chunk requested for a file without diagrams) | ✅ |
+| AC-3 | Diagram / Source toggle per diagram; Source shows the highlighted code, selectable, with WO-009 word marks; toggling back shows the same diagram | vitest (component) + e2e | ✅ |
+| AC-4 | A syntax error shows the source with "Diagram could not be rendered: …"; the other diagrams in the file still render | vitest + e2e | ✅ |
+| AC-5 | Diagrams fit the pane width; −/+/Fit change the zoom in 25 % steps within 50 %–400 %; when zoomed, dragging pans and does not open the composer | vitest (zoom state) + e2e | ✅ |
 | AC-6 | Clicking the diagram background opens the composer anchored to the fence's lines with the diagram quote; posting creates a comment on those lines | vitest `selection.test.ts` (`anchorFromDiagram`) + e2e | |
 | AC-7 | `diagramNodes.ts` maps flowchart nodes (all shapes, chained edges `A --> B --> C`, edge labels, `subgraph`, comments `%%`) and sequence participants (`participant X as Y`, `actor`, implicit) and messages to (line, columns, label) | vitest `src/markdown/diagramNodes.test.ts` | |
 | AC-8 | Clicking a flowchart node or a sequence participant/message opens the composer with "line N, columns a–b" and the node label as quote; the posted comment carries the WO-009 range | e2e | |

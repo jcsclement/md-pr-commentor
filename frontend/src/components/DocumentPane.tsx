@@ -3,11 +3,13 @@
 // WO-005: selecting text (or clicking an image) shows a "Comment" button; commented blocks are highlighted, and
 // clicking one brings its comment into view.
 import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
 import { api, ApiError, type FileOut } from "../api";
 import { type LinkContext, renderMarkdown } from "../markdown/render";
 import { anchorFromImage, anchorFromSelection, type SourceAnchor } from "../markdown/selection";
 import { selectionToWordRange, setPendingHighlight, snapRangeToWords } from "../markdown/wordRange";
 import { applyHighlights, flashCommentMarks, type HighlightRange } from "../markdown/highlights";
+import { MermaidDiagram } from "./MermaidDiagram";
 
 export interface CommentedRange {
   id: number;
@@ -232,6 +234,34 @@ export function DocumentPane({
       onCommentedBlockClick(Number(commentedBlock.getAttribute("data-comment-id")));
     }
   }
+
+  // WO-011: after the HTML is set, mount a MermaidDiagram React root into each .md-mermaid div.
+  useLayoutEffect(() => {
+    const article = articleRef.current;
+    if (!article) return;
+    const divs = [...article.querySelectorAll<HTMLElement>(".md-mermaid")];
+    if (!divs.length) return;
+    const roots = divs.map((div, i) => {
+      // Source is in code.textContent (decoded HTML entities) — not a data attribute (stripped by DOMPurify).
+      const src = div.querySelector("code")?.textContent ?? "";
+      const lineStart = Number(div.getAttribute("data-line-start"));
+      const lineEnd = Number(div.getAttribute("data-line-end"));
+      const pre = div.querySelector("pre");
+      const highlightedSourceHtml = pre ? pre.outerHTML : "";
+      const root = createRoot(div);
+      root.render(
+        <MermaidDiagram
+          id={`mermaid-${owner}-${repo}-${number}-${i}`}
+          source={src}
+          lineStart={lineStart}
+          lineEnd={lineEnd}
+          highlightedSourceHtml={highlightedSourceHtml}
+        />,
+      );
+      return root;
+    });
+    return () => { roots.forEach((r) => r.unmount()); };
+  }, [html, owner, repo, number]);
 
   useLayoutEffect(() => {
     const pane = paneRef.current;
