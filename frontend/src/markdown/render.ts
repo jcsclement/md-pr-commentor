@@ -137,6 +137,19 @@ const md = new MarkdownIt({ html: true, linkify: true, typographer: false, highl
 md.renderer.rules.fence = (tokens, idx, options, _env, self) => {
   const token = tokens[idx];
   const lang = token.info.trim().split(/\s+/)[0] ?? "";
+  if (lang === "mermaid") {
+    // WO-011 AC-1: mermaid fence → <div class="md-mermaid …"> holding the highlighted source <pre>.
+    // The outer div carries the block class and line attrs for anchoring; the inner pre carries them
+    // for the Source view and word-range selection. The raw source is recovered via code.textContent
+    // in DocumentPane — no data attribute needed (DOMPurify strips custom data-* values).
+    const cls = token.attrGet("class") ?? "";
+    const lineStart = token.attrGet("data-line-start") ?? "";
+    const lineEnd = token.attrGet("data-line-end") ?? "";
+    const divClass = cls ? `md-mermaid ${cls}` : "md-mermaid";
+    const code = options.highlight ? options.highlight(token.content, "mermaid", "") : escapeHtml(token.content);
+    const preAttrs = self.renderAttrs(token);
+    return `<div class="${divClass}" data-line-start="${lineStart}" data-line-end="${lineEnd}"><pre${preAttrs}><code class="hljs language-mermaid">${code}</code></pre></div>\n`;
+  }
   const code = options.highlight ? options.highlight(token.content, lang, "") : escapeHtml(token.content);
   const langClass = lang ? ` class="hljs language-${escapeHtml(lang)}"` : ` class="hljs"`;
   return `<pre${self.renderAttrs(token)}><code${langClass}>${code}</code></pre>\n`;

@@ -115,6 +115,59 @@ describe("renderMarkdown — source-line mapping (AC-5)", () => {
   });
 });
 
+describe("renderMarkdown — mermaid fences (AC-1)", () => {
+  const MERMAID_SRC = "```mermaid\nflowchart LR\n    A --> B\n```";
+
+  it("renders a mermaid fence as div.md-mermaid containing a source <pre>", () => {
+    const el = dom(renderMarkdown(MERMAID_SRC));
+    const wrapper = el.querySelector("div.md-mermaid");
+    expect(wrapper).not.toBeNull();
+    const pre = wrapper?.querySelector("pre");
+    expect(pre).not.toBeNull();
+    expect(pre?.querySelector("code.language-mermaid")).not.toBeNull();
+  });
+
+  it("stores the raw mermaid source in code.textContent (recoverable without a data attribute)", () => {
+    const el = dom(renderMarkdown(MERMAID_SRC));
+    const wrapper = el.querySelector("div.md-mermaid");
+    expect(wrapper?.querySelector("code")?.textContent).toBe("flowchart LR\n    A --> B\n");
+  });
+
+  it("carries data-line-start and data-line-end on the wrapper div", () => {
+    const el = dom(renderMarkdown(MERMAID_SRC));
+    const wrapper = el.querySelector("div.md-mermaid");
+    expect(wrapper?.getAttribute("data-line-start")).toBe("1");
+    expect(wrapper?.getAttribute("data-line-end")).toBe("4");
+  });
+
+  it("includes md-block on the wrapper div for block anchoring", () => {
+    const el = dom(renderMarkdown(MERMAID_SRC));
+    const wrapper = el.querySelector("div.md-mermaid");
+    expect(wrapper?.classList.contains("md-block")).toBe(true);
+  });
+
+  it("marks the wrapper div md-changed when it contains a changed line", () => {
+    const el = dom(renderMarkdown(MERMAID_SRC, { changedLines: [2] }));
+    const wrapper = el.querySelector("div.md-mermaid");
+    expect(wrapper?.classList.contains("md-changed")).toBe(true);
+  });
+
+  it("does not affect non-mermaid fences", () => {
+    const el = dom(renderMarkdown("```python\nprint('x')\n```"));
+    expect(el.querySelector("div.md-mermaid")).toBeNull();
+    expect(el.querySelector("pre code.language-python")).not.toBeNull();
+  });
+
+  it("preserves changed-line marks on non-mermaid fences beside a mermaid block", () => {
+    const src = "```python\nprint('x')\n```\n\n```mermaid\nA --> B\n```";
+    const el = dom(renderMarkdown(src, { changedLines: [2] }));
+    const pyPre = el.querySelector("pre code.language-python")?.closest("pre");
+    expect(pyPre?.classList.contains("md-changed")).toBe(true);
+    const mermaidDiv = el.querySelector("div.md-mermaid");
+    expect(mermaidDiv?.classList.contains("md-changed")).toBe(false);
+  });
+});
+
 describe("renderMarkdown — changed blocks (AC-6)", () => {
   it("marks only the leaf blocks that contain a changed line", () => {
     const el = dom(renderMarkdown(SAMPLE, { changedLines: [4, 7] }));

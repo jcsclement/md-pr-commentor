@@ -1,8 +1,8 @@
 # Work order dashboard
 
-Generated 2026-11-24 06:08 UTC by `scripts/wo_dashboard.py` (offline: work order files only). Do not edit by hand; re-run `.\scripts\wo-dashboard.ps1`. Source of truth for the mapping: each work order's **Branch** and **PR** rows.
+Generated 2026-11-24 13:56 UTC by `scripts/wo_dashboard.py` (offline: work order files only). Do not edit by hand; re-run `.\scripts\wo-dashboard.ps1`. Source of truth for the mapping: each work order's **Branch** and **PR** rows.
 
-**10 in-review** · 10 work orders
+**11 in-review** · 11 work orders
 
 ## Work orders
 
@@ -18,6 +18,7 @@ Generated 2026-11-24 06:08 UTC by `scripts/wo_dashboard.py` (offline: work order
 | [WO-008](WO-008-comment-status.md) | Show each comment thread's status in the right pane, kept current automatically | in-review | M | P2 | — | 10/11 | WO-005, WO-006 |
 | [WO-009](WO-009-precise-word-comments.md) | Comment on exact words — select, post and see highlighted only the words, not whole lines | in-review | M | P1 | — | 11/12 | WO-005, WO-006, WO-007 |
 | [WO-010](WO-010-github-sign-in.md) | Sign in with GitHub — a login screen, per-browser sessions, comments post as the signed-in user | in-review | M | P1 | — | 12/13 | WO-001 |
+| [WO-011](WO-011-mermaid-diagrams.md) | Mermaid diagrams — render ```mermaid blocks as diagrams, comment on a diagram or a single node | in-review | L | P1 | — | 12/13 | WO-003, WO-005, WO-009 |
 
 ## Branch, PR and CI
 
@@ -33,6 +34,7 @@ Generated 2026-11-24 06:08 UTC by `scripts/wo_dashboard.py` (offline: work order
 | WO-008 | `ralph/20261122-wo006-008-007` | — | — | [#5](https://github.com/Giftlin2026/md-pr-commenter/pull/5) | — | — | — | 2 d open |
 | WO-009 | `ralph/20261123-wo009` | — | — | [#6](https://github.com/Giftlin2026/md-pr-commenter/pull/6) | — | — | — | 1 d open |
 | WO-010 | `ralph/20261123-wo010` | — | — | [#8](https://github.com/Giftlin2026/md-pr-commenter/pull/8) | — | — | — | 1 d open |
+| WO-011 | `ralph/20261123-wo011` | — | — | [#10](https://github.com/Giftlin2026/md-pr-commenter/pull/10) | — | — | — | 1 d open |
 
 ## Factory metrics
 

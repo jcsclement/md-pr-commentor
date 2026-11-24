@@ -68,6 +68,12 @@ function blocksIn(article: Element, start: number, end: number): Element[] {
   });
 }
 
+/** Blocks whose text may get word / quote marks. A diagram box (`.md-mermaid`, WO-011) is never one: its toolbar
+ *  and SVG are React-owned, so marks go only into its source view's <pre> (itself a block) and the box is tinted. */
+function markableBlocksIn(article: Element, start: number, end: number): Element[] {
+  return blocksIn(article, start, end).filter((el) => !el.classList.contains("md-mermaid"));
+}
+
 function wrapRange(r: Range, commentId: number): void {
   const mark = document.createElement("mark");
   mark.className = "md-comment-mark";
@@ -224,7 +230,7 @@ function insertWordMarks(
   source: string,
 ): boolean {
   const srcLines = source.split("\n");
-  const blocks = blocksIn(article, startLine, endLine);
+  const blocks = markableBlocksIn(article, startLine, endLine);
   if (!blocks.length) return false;
 
   if (blocks.length === 1) {
@@ -257,7 +263,7 @@ function insertQuoteMarks(
   endLine: number,
   quote: string,
 ): boolean {
-  const blocks = blocksIn(article, startLine, endLine);
+  const blocks = markableBlocksIn(article, startLine, endLine);
   if (!blocks.length) return false;
   const needle = normalise(quote);
   if (!needle) return false;
@@ -291,8 +297,14 @@ export function quoteFromBody(body: string): string | null {
 
 /** Apply word marks or block tint for every highlight in `ranges`. Clears previous state first. */
 export function applyHighlights(article: Element, ranges: HighlightRange[], source: string): void {
-  for (const mark of [...article.querySelectorAll(".md-comment-mark")]) unwrapMark(mark);
-  article.normalize();
+  // Merge text only where a mark was removed: normalising the whole article would also merge text nodes React
+  // owns (e.g. a diagram toolbar's "125" + "%", WO-011), and React would then update a detached node.
+  const touched = new Set<Node>();
+  for (const mark of [...article.querySelectorAll(".md-comment-mark")]) {
+    if (mark.parentNode) touched.add(mark.parentNode);
+    unwrapMark(mark);
+  }
+  for (const parent of touched) parent.normalize();
   for (const el of article.querySelectorAll(".md-commented")) {
     el.classList.remove("md-commented");
     el.removeAttribute("data-comment-id");
@@ -333,4 +345,64 @@ export function flashCommentMarks(article: Element, commentId: number): Element 
   if (!marks.length) return null;
   marks.forEach((m) => m.classList.add("md-flash"));
   return marks[0] as Element;
+}
+
+/**
+ * Apply `md-comment-node` marks to SVG nodes inside a `.md-mermaid` div (AC-9).
+ * Ranged comments mark the overlapping node; unranged comments mark all nodes on
+ * matching lines. When a node is marked, the block-tint (`md-commented`) is removed.
+ * Call this AFTER `tagSvgNodes` has tagged the SVG with `data-mdprc-node` attributes.
+ */
+export function applyDiagramNodeHighlights(diagDiv: Element, ranges: HighlightRange[]): void {
+  for (const el of diagDiv.querySelectorAll(".md-comment-node")) {
+    el.classList.remove("md-comment-node");
+    el.removeAttribute("data-comment-id");
+  }
+
+  const lineStart = Number(diagDiv.getAttribute("data-line-start"));
+  const lineEnd = Number(diagDiv.getAttribute("data-line-end"));
+  const markedIds = new Set<number>();
+
+  for (const r of ranges) {
+    if (r.end < lineStart || r.start > lineEnd) continue;
+
+    if (r.range) {
+      const [startLine, startCol] = r.range.start;
+      const [, endCol] = r.range.end;
+      for (const el of diagDiv.querySelectorAll("[data-mdprc-node]")) {
+        const nodeLine = Number(el.getAttribute("data-line"));
+        const nsc = Number(el.getAttribute("data-start-col"));
+        const nec = Number(el.getAttribute("data-end-col"));
+        if (nodeLine === startLine && nsc < endCol && nec > startCol) {
+          el.classList.add("md-comment-node");
+          el.setAttribute("data-comment-id", String(r.id));
+          markedIds.add(r.id);
+        }
+      }
+    } else {
+      for (const el of diagDiv.querySelectorAll("[data-mdprc-node]")) {
+        const nodeLine = Number(el.getAttribute("data-line"));
+        if (nodeLine >= r.start && nodeLine <= r.end) {
+          el.classList.add("md-comment-node");
+          el.setAttribute("data-comment-id", String(r.id));
+          markedIds.add(r.id);
+        }
+      }
+    }
+  }
+
+  // Remove block tint when the comment was node-marked (node mark takes precedence).
+  const divCommentId = Number(diagDiv.getAttribute("data-comment-id"));
+  if (markedIds.has(divCommentId)) {
+    diagDiv.classList.remove("md-commented");
+    diagDiv.removeAttribute("data-comment-id");
+  }
+}
+
+/** Flash `md-comment-node` marks for `commentId` and return the first for scrolling. */
+export function flashDiagramNode(article: Element, commentId: number): Element | null {
+  const nodes = article.querySelectorAll(`.md-comment-node[data-comment-id="${commentId}"]`);
+  if (!nodes.length) return null;
+  nodes.forEach((n) => n.classList.add("md-flash"));
+  return nodes[0] as Element;
 }

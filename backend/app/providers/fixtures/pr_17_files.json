@@ -1,0 +1,10 @@
+[
+  {
+    "path": "docs/diagrams.md",
+    "previous_path": null,
+    "status": "added",
+    "additions": 56,
+    "deletions": 0,
+    "patch": "@@ -0,0 +1,56 @@\n+# Diagrams\n+\n+How a review flows, drawn with **mermaid**.\n+\n+```mermaid\n+flowchart LR\n+    A[Open PR] --> B{Has .md files?}\n+    B -->|yes| C[Render file]\n+    B -->|no| D[Show empty state]\n+    C --> E((Comment))\n+```\n+\n+The sequence of a posted comment:\n+\n+```mermaid\n+sequenceDiagram\n+    participant R as Reviewer\n+    participant App\n+    participant GH as GitHub\n+    R->>App: Select a node\n+    App->>GH: Post review comment\n+    GH-->>App: 201 Created\n+    App-->>R: Show thread\n+```\n+\n+Providers:\n+\n+```mermaid\n+classDiagram\n+    class CodeHostProvider {\n+      +get_file()\n+    }\n+    class GitHubProvider\n+    CodeHostProvider <|-- GitHubProvider\n+```\n+\n+A broken diagram:\n+\n+```mermaid\n+flowchart TD\n+    A[Start --> ((( oops\n+```\n+\n+A wide diagram:\n+\n+```mermaid\n+flowchart LR\n+    S1[Step one] --> S2[Step two] --> S3[Step three] --> S4[Step four] --> S5[Step five] --> S6[Step six]\n+    S6 --> S7[Step seven] --> S8[Step eight] --> S9[Step nine] --> S10[Step ten] --> S11[Step eleven] --> S12[Step twelve]\n+```\n+\n+Not a diagram:\n+\n+```python\n+print(\"still code\")\n+```"
+  }
+]

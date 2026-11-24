@@ -62,6 +62,10 @@ Every work order ships **unit and integration tests** (AGENTS.md rule 7), all **
 order, never your `backend/.env`, nothing left behind), on **lint-clean** code (rule 9: ruff, ESLint, tsc). The Ralph
 driver rejects an item that changes source without tests, and runs every layer, e2e included, after every item.
 
+## Mermaid diagrams
+
+```` ```mermaid ```` fences render as interactive diagrams (flowchart, sequence, class, and others). Each diagram has a **Diagram / Source** toggle, zoom (50 %–400 %, 25 % steps), and drag-to-pan. Comments can be left on the whole diagram or, for flowchart and sequence diagrams, on a specific node or message — clicking a node opens the composer anchored to its source line. Existing comments on a node are shown as an outline on that node; clicking the outline focuses the thread.
+
 ## How it is built
 
 Features are built as **work orders** by a Ralph loop: see [ralph/README.md](ralph/README.md),

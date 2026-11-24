@@ -46,6 +46,10 @@ _PR_FIXTURES: dict[tuple[str, str, int], tuple[str, str]] = {
     ("octo", "handbook", 15): ("pr_15.json", "pr_7_files.json"),
     # PR 16: second-user edit guard e2e fixture (WO-010 AC-9): comment by fake-reviewer.
     ("octo", "handbook", 16): ("pr_16.json", "pr_7_files.json"),
+    # PR 17: docs/diagrams.md with mermaid diagrams and threads on a node, a message and a whole diagram (WO-011).
+    ("octo", "handbook", 17): ("pr_17.json", "pr_17_files.json"),
+    # PR 18: PR 17's file without threads — e2e specs that post on diagrams use it (WO-011).
+    ("octo", "handbook", 18): ("pr_18.json", "pr_17_files.json"),
 }
 
 # Maps (owner, repo, number) → file-content fixture (path → text) or None
@@ -60,6 +64,8 @@ _FILE_CONTENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
     ("octo", "handbook", 14): "pr_7_file_content.json",
     ("octo", "handbook", 15): "pr_7_file_content.json",
     ("octo", "handbook", 16): "pr_7_file_content.json",
+    ("octo", "handbook", 17): "pr_17_file_content.json",
+    ("octo", "handbook", 18): "pr_17_file_content.json",
 }
 
 # Maps (owner, repo, number) → flat comments fixture or None (None = no existing comments)
@@ -74,6 +80,8 @@ _COMMENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
     ("octo", "handbook", 14): None,
     ("octo", "handbook", 15): None,
     ("octo", "handbook", 16): "pr_16_comments.json",
+    ("octo", "handbook", 17): "pr_17_comments.json",
+    ("octo", "handbook", 18): None,
 }
 
 # Maps (owner, repo, number) → thread status fixture or None (None = no status data)
@@ -88,6 +96,8 @@ _THREAD_STATUS_FIXTURES: dict[tuple[str, str, int], str | None] = {
     ("octo", "handbook", 14): None,
     ("octo", "handbook", 15): None,
     ("octo", "handbook", 16): None,
+    ("octo", "handbook", 17): None,
+    ("octo", "handbook", 18): None,
 }
 
 _ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"
