@@ -38,9 +38,13 @@ if ($unguarded.Count) {
 
 # Start the backend on :8020, hermetic: fake provider, and an empty working directory so backend/.env (your real
 # token and settings) is never read. (In PowerShell 5.1 an empty env var is deleted, so .env would win otherwise.)
-$saved = @{ PROVIDER = $env:PROVIDER; GITHUB_TOKEN = $env:GITHUB_TOKEN; OBSERVABILITY_LOG = $env:OBSERVABILITY_LOG }
+$saved = @{ PROVIDER = $env:PROVIDER; GITHUB_TOKEN = $env:GITHUB_TOKEN; OBSERVABILITY_LOG = $env:OBSERVABILITY_LOG
+    APP_BASE_URL = $env:APP_BASE_URL; ALLOW_ENV_TOKEN = $env:ALLOW_ENV_TOKEN; GITHUB_OAUTH_CLIENT_ID = $env:GITHUB_OAUTH_CLIENT_ID
+    GITHUB_OAUTH_CLIENT_SECRET = $env:GITHUB_OAUTH_CLIENT_SECRET }
 $env:PROVIDER = "fake"
-Remove-Item Env:GITHUB_TOKEN, Env:OBSERVABILITY_LOG -ErrorAction SilentlyContinue
+# WO-010: the app under test is served from this origin (callback URL, Origin check); no OAuth app, no env token.
+$env:APP_BASE_URL = "http://127.0.0.1:8020"
+Remove-Item Env:GITHUB_TOKEN, Env:OBSERVABILITY_LOG, Env:ALLOW_ENV_TOKEN, Env:GITHUB_OAUTH_CLIENT_ID, Env:GITHUB_OAUTH_CLIENT_SECRET -ErrorAction SilentlyContinue
 $runDir = Join-Path $env:TEMP "md-pr-commenter-e2e-$PID"
 New-Item -ItemType Directory -Force $runDir | Out-Null
 $backendLog = "$runDir\backend.log"

@@ -17,7 +17,9 @@ export async function installNetworkGuard(context: BrowserContext, blocked: stri
   });
 }
 
-export const test = base.extend<{ blockedRequests: string[] }>({
+export const test = base.extend<{ blockedRequests: string[]; signedOut: boolean }>({
+  // WO-010: tests start signed in as fake-reviewer; `test.use({ signedOut: true })` starts at the login screen.
+  signedOut: [false, { option: true }],
   blockedRequests: async ({ context }, use) => {
     const blocked: string[] = [];
     await installNetworkGuard(context, blocked);
@@ -25,8 +27,13 @@ export const test = base.extend<{ blockedRequests: string[] }>({
     expect(blocked, `requests left the test environment: ${blocked.join(", ")}`).toEqual([]);
   },
   // Every test gets the guard, even if it never mentions blockedRequests.
-  page: async ({ page, blockedRequests }, use) => {
+  page: async ({ page, context, blockedRequests, signedOut }, use) => {
     void blockedRequests;
+    if (!signedOut) {
+      // Fake sign-in (no GitHub). The request context shares the browser context's cookies. Before WO-010 the route
+      // doesn't exist and this is a harmless 404.
+      await context.request.get(`${APP_ORIGIN}/api/auth/login?next=/`, { maxRedirects: 0 });
+    }
     await use(page);
   },
 });

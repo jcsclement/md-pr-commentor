@@ -103,9 +103,27 @@ def _hermetic(monkeypatch):
     registry.get_provider.cache_clear()
 
 
+def _fake_sign_in(test_client) -> None:
+    """WO-010: sign in through the fake provider's /api/auth/login (no network). Before WO-010 the route doesn't
+    exist and this is a no-op, so the fixtures work on both sides of the change."""
+    test_client.get("/api/auth/login", follow_redirects=False)
+
+
 @pytest.fixture
 def client():
-    """Integration: the whole app with the fake provider."""
+    """Integration: the whole app with the fake provider, signed in as fake-reviewer (WO-010)."""
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    test_client = TestClient(create_app())
+    _fake_sign_in(test_client)
+    return test_client
+
+
+@pytest.fixture
+def anon_client():
+    """Integration: the whole app with the fake provider, not signed in (WO-010)."""
     from fastapi.testclient import TestClient
 
     from app.main import create_app
@@ -139,6 +157,8 @@ def github_client(monkeypatch):
 
         monkeypatch.setenv("PROVIDER", "github")
         monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+        # WO-010: without a session the app uses the .env token only when this fallback is on.
+        monkeypatch.setenv("ALLOW_ENV_TOKEN", "true")
         monkeypatch.setattr(registry, "test_transport", httpx.MockTransport(handler))
         get_settings.cache_clear()
         registry.get_provider.cache_clear()
