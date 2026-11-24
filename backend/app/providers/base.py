@@ -171,6 +171,10 @@ class ThreadStatus:
     # ---- WO-007: reply, edit, delete ------------------------------------------------------------------------------
 
     @abstractmethod
+    def current_login(self) -> str:
+        """The login of the user whose token this provider uses (WO-010: who is signed in via the env token)."""
+
+    @abstractmethod
     def is_own_comment(self, ref: PullRequestRef, comment_id: int) -> bool:
         """Whether the token's user wrote this review comment. 404 'comment_not_found' if it doesn't exist."""
 

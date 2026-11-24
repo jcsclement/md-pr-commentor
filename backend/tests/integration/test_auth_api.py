@@ -544,3 +544,36 @@ def test_one_github_provider_per_session_reuses_its_caches(monkeypatch):
     # Signing out drops the session and its provider.
     tc.post("/api/auth/logout")
     assert app.state.session_store.get_session(sid) is None
+
+
+def test_me_uses_env_token_user_when_allowed(monkeypatch):
+    """AC-3 / AC-4: with ALLOW_ENV_TOKEN=true and no session, /me reports the token's user (UI usable without OAuth)."""
+    client, _ = _make_github_app(monkeypatch, [_user_resp()])
+    r = client.get("/api/auth/me")
+    assert r.status_code == 200
+    assert r.json()["login"] == "alice"
+    assert "test-token" not in r.text
+
+
+def test_me_with_env_token_fallback_but_no_token_is_401(monkeypatch):
+    """AC-3: ALLOW_ENV_TOKEN=true without a GITHUB_TOKEN still answers 401 not_signed_in."""
+    client, _ = _make_github_app(monkeypatch, [])
+    monkeypatch.delenv("GITHUB_TOKEN")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    r = client.get("/api/auth/me")
+    assert r.status_code == 401
+    assert r.json()["error"]["code"] == "not_signed_in"
+
+
+def test_me_fake_provider_env_token_fallback(monkeypatch):
+    """AC-3: fake provider with ALLOW_ENV_TOKEN=true and no session reports fake-reviewer."""
+    from app.config import get_settings
+    from app.main import create_app
+
+    monkeypatch.setenv("ALLOW_ENV_TOKEN", "true")
+    get_settings.cache_clear()
+    r = TestClient(create_app()).get("/api/auth/me")
+    assert r.status_code == 200
+    assert r.json()["login"] == "fake-reviewer"
