@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | **Id** | WO-010 |
-| **Status** | in-production |
-| **Branch** | — |
+| **Status** | in-review |
+| **Branch** | `ralph/20261123-wo010` |
 | **PR** | — |
 | **Priority** | P1 |
 | **Size** | M |

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 
@@ -14,6 +14,8 @@ class SessionData:
     avatar_url: str
     token: str  # never reaches browser, logs or observability records
     expires_at: datetime
+    # The session's GitHub provider (created on first use, with its caches); never serialised.
+    provider: object | None = field(default=None, repr=False, compare=False)
 
 
 class SessionStore:

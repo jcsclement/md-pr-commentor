@@ -500,3 +500,47 @@ def test_session_user_sees_own_comments_as_own():
     threads = r.json()["threads"]
     own_b = [t for t in threads if t["id"] == comment_id]
     assert own_b and own_b[0]["is_own"] is False
+
+
+def test_one_github_provider_per_session_reuses_its_caches(monkeypatch):
+    """AC-4 / WO-007 AC-2: a session keeps its provider, so GET /user is asked once, not on every request."""
+    from app.config import get_settings
+    from app.main import create_app
+    from app.providers import registry
+
+    calls: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(f"{req.method} {req.url.path}")
+        if req.url.path == "/user":
+            return httpx.Response(200, json={"login": "alice", "name": "Alice", "avatar_url": ""})
+        if req.url.path.endswith("/graphql"):
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "repository": {
+                            "pullRequest": {"reviewThreads": {"nodes": [], "pageInfo": {"hasNextPage": False}}}
+                        }
+                    }
+                },
+            )
+        return httpx.Response(200, json=[])
+
+    monkeypatch.setenv("PROVIDER", "github")
+    monkeypatch.setattr(registry, "test_transport", httpx.MockTransport(handler))
+    get_settings.cache_clear()
+    registry.get_provider.cache_clear()
+    app = create_app()
+    tc = TestClient(app)
+    sid = app.state.session_store.create_session(login="alice", name="Alice", avatar_url="", token="session-token")
+    tc.cookies.set("mdprc_session", sid)
+
+    for _ in range(3):
+        r = tc.get("/api/prs/o/r/1/comments", params={"path": "doc.md"})
+        assert r.status_code == 200
+    assert calls.count("GET /user") == 1
+
+    # Signing out drops the session and its provider.
+    tc.post("/api/auth/logout")
+    assert app.state.session_store.get_session(sid) is None

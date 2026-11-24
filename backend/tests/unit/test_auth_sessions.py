@@ -132,6 +132,10 @@ def test_expired_state_returns_none(monkeypatch):
         ("//evil.com", "/"),
         ("javascript:alert(1)", "/"),
         ("relative/path", "/"),
+        ("/\\evil.com", "/"),
+        ("/\\\\evil.com", "/"),
+        ("/\t/evil.com", "/"),
+        ("/pr/1\nLocation: https://evil.com", "/"),
     ],
 )
 def test_validate_next(path, expected):
