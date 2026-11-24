@@ -3,7 +3,7 @@ You are the BUILD station of a Ralph loop for this repository. Do exactly ONE pl
 ## 1. Read only what the item needs (context budget)
 
 - `AGENTS.md`, then `ralph/IMPLEMENTATION_PLAN.md` (open items only; finished work is in `ralph/DONE.md` — don't read it).
-- Pick the first open item (`- [ ]`) whose dependencies are done. In the work order it cites, read §3 Decisions,
+- Pick the FIRST open item (`- [ ]`) only, never a later one. In the work order it cites, read §3 Decisions,
   §4 Acceptance criteria and §7 Test expectations; skip the rest unless you need it.
 - If a `note:` under the item says an earlier attempt failed: `git apply ralph/runs/<run>-iter<n>.patch`, read the
   failure excerpt in the note, and fix that — don't start over. Open the full check log only if the excerpt isn't enough.
@@ -13,7 +13,8 @@ You are the BUILD station of a Ralph loop for this repository. Do exactly ONE pl
 
 ## 2. Build it
 
-The work order is the spec: build exactly the item's ACs. Reuse what exists. Code, tests and docs together:
+The work order is the spec: build exactly the item's ACs. Reuse what exists. Don't refactor existing code unless the
+item says so. Write code through files (Write/Edit tools), never shell echo, `Set-Content` or heredocs. Code, tests and docs together:
 
 - **Tests in both layers** (AGENTS.md rule 7): unit (`backend/tests/unit/`, `frontend/src/**/*.test.ts`) and integration
   (`backend/tests/integration/` with `client` / `github_client`; `e2e/*.spec.ts` for UI — specs import from `./hermetic`).
@@ -48,8 +49,9 @@ tools or sub-agents. Never edit any `settings.json`.
 - `AGENTS.md` → **Learned**: add at most one line, only for a durable fact the next item needs (not a summary).
 - Write one line to `ralph/.iteration-summary`: `WO-nnn-k: <what changed>`. Don't commit; the driver does.
 
-If the checks can't be made green, the spec is ambiguous, or the only way forward deletes a test or relaxes an
-assertion: revert your source changes, mark the item `[!]` with `NEEDS HUMAN: <reason>`, write the summary, stop.
+If the item fails twice (your second attempt at green checks fails, or a `note:` shows an earlier failed iteration and
+yours fails too), the spec is ambiguous, or the only way forward deletes a test or relaxes an assertion: revert your
+source changes, mark the item `- [blocked]` with `NEEDS HUMAN: <one-line reason>`, write the summary, stop.
 
 Never edit `ralph/loop.ps1`, `ralph/PROMPT_*.md`, `scripts/test.ps1`, `scripts/e2e.ps1`, `backend/tests/conftest.py`,
 `backend/tests/test_no_network.py`, or an approved work order's header rows (other than Status → in-production). Never
