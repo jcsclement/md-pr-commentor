@@ -5,7 +5,7 @@
 | **Id** | WO-010 |
 | **Status** | in-review |
 | **Branch** | `ralph/20261123-wo010` |
-| **PR** | — |
+| **PR** | Giftlin2026/md-pr-commenter#8 |
 | **Priority** | P1 |
 | **Size** | M |
 | **Source** | Product owner request in chat, 2026-11-23 ("implement a login screen with github credentials"); design answers below |
