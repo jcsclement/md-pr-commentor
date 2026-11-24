@@ -38,6 +38,10 @@ _PR_FIXTURES: dict[tuple[str, str, int], tuple[str, str]] = {
     ("octo", "handbook", 11): ("pr_11.json", "pr_7_files.json"),
     # PR 12: PR 7's files with threads by the token's user and others, for reply / edit / delete (WO-007).
     ("octo", "handbook", 12): ("pr_12.json", "pr_7_files.json"),
+    # PR 13: PR 7's files with unmarked quote threads for WO-009 AC-8 fallback testing.
+    ("octo", "handbook", 13): ("pr_13.json", "pr_7_files.json"),
+    # PR 14: clean PR for WO-009 e2e word-range comment tests (AC-5..AC-9).
+    ("octo", "handbook", 14): ("pr_14.json", "pr_7_files.json"),
 }
 
 # Maps (owner, repo, number) → file-content fixture (path → text) or None
@@ -48,6 +52,8 @@ _FILE_CONTENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
     ("octo", "handbook", 10): "pr_10_file_content.json",
     ("octo", "handbook", 11): "pr_7_file_content.json",
     ("octo", "handbook", 12): "pr_7_file_content.json",
+    ("octo", "handbook", 13): "pr_13_file_content.json",
+    ("octo", "handbook", 14): "pr_7_file_content.json",
 }
 
 # Maps (owner, repo, number) → flat comments fixture or None (None = no existing comments)
@@ -58,6 +64,8 @@ _COMMENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
     ("octo", "handbook", 10): "pr_10_comments.json",
     ("octo", "handbook", 11): None,
     ("octo", "handbook", 12): "pr_12_comments.json",
+    ("octo", "handbook", 13): "pr_13_comments.json",
+    ("octo", "handbook", 14): None,
 }
 
 # Maps (owner, repo, number) → thread status fixture or None (None = no status data)
@@ -68,6 +76,8 @@ _THREAD_STATUS_FIXTURES: dict[tuple[str, str, int], str | None] = {
     ("octo", "handbook", 10): "pr_10_thread_status.json",
     ("octo", "handbook", 11): None,
     ("octo", "handbook", 12): None,
+    ("octo", "handbook", 13): None,
+    ("octo", "handbook", 14): None,
 }
 
 _ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"

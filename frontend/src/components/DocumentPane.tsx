@@ -6,11 +6,15 @@ import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState 
 import { api, ApiError, type FileOut } from "../api";
 import { type LinkContext, renderMarkdown } from "../markdown/render";
 import { anchorFromImage, anchorFromSelection, type SourceAnchor } from "../markdown/selection";
+import { selectionToWordRange, setPendingHighlight } from "../markdown/wordRange";
+import { applyHighlights, flashCommentMarks, type HighlightRange } from "../markdown/highlights";
 
 export interface CommentedRange {
   id: number;
   start: number;
   end: number;
+  range?: { start: [number, number]; end: [number, number] } | null;
+  quote?: string;
 }
 
 export interface FocusRange {
@@ -36,12 +40,16 @@ export interface DocumentPaneProps {
   commented?: readonly CommentedRange[];
   /** Scroll to and flash these lines (e.g. after posting, or when a comment card is clicked). */
   focus?: FocusRange | null;
-  /** Called when a highlighted block is clicked. */
+  /** Called when a highlighted block or mark is clicked. */
   onCommentedBlockClick?: (commentId: number) => void;
+  /** True while a draft comment is open; clears the pending word highlight when it becomes false. */
+  composing?: boolean;
+  /** Id of the currently focused thread; used to scroll to and flash its marks when focus changes. */
+  focusedCommentId?: number | null;
 }
 
 type State = { kind: "idle" } | { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; file: FileOut };
-type Fab = { anchor: SourceAnchor; top: number; left: number } | null;
+type Fab = { anchor: SourceAnchor; top: number; left: number; domRange: Range | null } | null;
 
 const scrollKey = (owner: string, repo: string, number: number, path: string) =>
   `md-pr-commenter:scroll:${owner}/${repo}#${number}:${path}`;
@@ -66,6 +74,8 @@ export function DocumentPane({
   commented = [],
   focus = null,
   onCommentedBlockClick,
+  composing = false,
+  focusedCommentId = null,
 }: DocumentPaneProps) {
   const [state, setState] = useState<State>(() => (path ? { kind: "loading" } : { kind: "idle" }));
   const [changedOnly, setChangedOnly] = useState(false);
@@ -117,40 +127,45 @@ export function DocumentPane({
     return renderMarkdown(file.text, { changedLines: file.changed_lines, links });
   }, [state, owner, repo, number, prFiles]);
 
-  // Highlight blocks that have comments (AC-7).
+  // Apply word-range marks or block tint for every commented range (AC-6, AC-7, AC-8).
   useEffect(() => {
     const article = articleRef.current;
-    if (!article) return;
-    for (const el of article.querySelectorAll(".md-commented")) {
-      el.classList.remove("md-commented");
-      el.removeAttribute("data-comment-id");
-    }
-    for (const c of commented) {
-      for (const el of blocksIn(article, c.start, c.end)) {
-        el.classList.add("md-commented");
-        el.setAttribute("data-comment-id", String(c.id));
-      }
-    }
-  }, [html, commented]);
+    if (!article || state.kind !== "ready") return;
+    applyHighlights(article, commented as HighlightRange[], state.file.text);
+  }, [html, commented, state]);
 
-  // Scroll to and flash the focused lines.
+  // Scroll to and flash the focused comment's marks (or blocks as fallback).
   useEffect(() => {
     const article = articleRef.current;
     if (!article || !focus) return;
+    // Try marks first (word-range threads).
+    const firstMark = focusedCommentId != null ? flashCommentMarks(article, focusedCommentId) : null;
+    if (firstMark) {
+      firstMark.scrollIntoView({ block: "center", behavior: "smooth" });
+      const marksEls = article.querySelectorAll(`.md-comment-mark[data-comment-id="${focusedCommentId}"]`);
+      const timer = window.setTimeout(() => marksEls.forEach((el) => el.classList.remove("md-flash")), 1500);
+      return () => window.clearTimeout(timer);
+    }
+    // Fall back to block-level flash.
     const blocks = blocksIn(article, focus.start, focus.end);
     blocks[0]?.scrollIntoView({ block: "center", behavior: "smooth" });
     blocks.forEach((el) => el.classList.add("md-flash"));
     const timer = window.setTimeout(() => blocks.forEach((el) => el.classList.remove("md-flash")), 1500);
     return () => window.clearTimeout(timer);
-  }, [focus, html]);
+  }, [focus, focusedCommentId, html]);
 
-  function placeFab(anchor: SourceAnchor, rect: DOMRect) {
+  // Clear the pending word highlight when the composer is closed (AC-5).
+  useEffect(() => {
+    if (!composing) setPendingHighlight(null);
+  }, [composing]);
+
+  function placeFab(anchor: SourceAnchor, rect: DOMRect, domRange: Range | null) {
     const pane = paneRef.current;
     if (!pane) return;
     const box = pane.getBoundingClientRect();
     const top = rect.bottom - box.top + pane.scrollTop + 6;
     const left = Math.max(8, Math.min(rect.left - box.left + rect.width / 2 - 40, box.width - 100));
-    setFab({ anchor, top, left });
+    setFab({ anchor, top, left, domRange });
   }
 
   // A text selection inside the document offers "Comment" next to it (AC-6).
@@ -162,7 +177,24 @@ export function DocumentPane({
       setFab(null);
       return;
     }
-    placeFab(anchor, selection.getRangeAt(0).getBoundingClientRect());
+    // Extend anchor with column info (AC-4).
+    // Skip cols when the entire source line is covered (e.g. a full-block drag),
+    // so the existing "line N" label is preserved.
+    const wordRange = selectionToWordRange(articleRef.current, selection, state.file.text);
+    if (wordRange) {
+      const srcLines = state.file.text.split("\n");
+      const srcLine = srcLines[wordRange.endLine - 1] ?? "";
+      const isFullLine =
+        wordRange.startLine === wordRange.endLine &&
+        wordRange.startCol === 1 &&
+        wordRange.endCol > srcLine.trimEnd().length;
+      if (!isFullLine) {
+        anchor.startCol = wordRange.startCol;
+        anchor.endCol = wordRange.endCol;
+      }
+    }
+    const domRange = selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null;
+    placeFab(anchor, selection.getRangeAt(0).getBoundingClientRect(), domRange);
   }
 
   function onDocClick(e: MouseEvent<HTMLElement>) {
@@ -178,7 +210,13 @@ export function DocumentPane({
     // Clicking an image offers "Comment" on it (AC-6).
     if (target instanceof HTMLImageElement && state.kind === "ready" && articleRef.current && onCompose) {
       const anchor = anchorFromImage(target, articleRef.current, state.file.text);
-      if (anchor) placeFab(anchor, target.getBoundingClientRect());
+      if (anchor) placeFab(anchor, target.getBoundingClientRect(), null);
+      return;
+    }
+    // Clicking a word-range mark shows its comment (AC-7).
+    const mark = target.closest?.(".md-comment-mark");
+    if (mark && onCommentedBlockClick) {
+      onCommentedBlockClick(Number(mark.getAttribute("data-comment-id")));
       return;
     }
     // Clicking a commented block (without selecting text) shows its comment.
@@ -245,6 +283,7 @@ export function DocumentPane({
               data-testid="comment-fab"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
+                setPendingHighlight(fab.domRange);
                 onCompose?.(fab.anchor);
                 setFab(null);
               }}

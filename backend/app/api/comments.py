@@ -1,4 +1,4 @@
-"""Review comment endpoints: POST (create) and GET (list threads) — WO-005, WO-006, WO-008."""
+"""Review comment endpoints: POST (create) and GET (list threads) — WO-005, WO-006, WO-008, WO-009."""
 
 from __future__ import annotations
 
@@ -8,12 +8,17 @@ from fastapi import APIRouter
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.anchoring import compose_body, compute_anchor
+from app.anchoring import compose_body, compute_anchor, encode_marker, parse_marker, strip_marker
 from app.api.prs import _is_markdown
 from app.diff import parse_hunks
 from app.providers import ProviderError, PullRequestRef, get_provider
 
 router = APIRouter(prefix="/api", tags=["comments"])
+
+
+class WordRange(BaseModel):
+    start: tuple[int, int]
+    end: tuple[int, int]
 
 
 class CommentIn(BaseModel):
@@ -24,6 +29,8 @@ class CommentIn(BaseModel):
     kind: Literal["text", "image"] = "text"
     body: str = Field(max_length=65_000, description="The comment")
     head_sha: str = Field(min_length=7, description="Head commit the file was loaded at")
+    start_col: int | None = Field(None, ge=1, description="First selected column (1-based Unicode code points)")
+    end_col: int | None = Field(None, ge=1, description="Last selected column (1-based, exclusive)")
 
     @field_validator("body")
     @classmethod
@@ -36,6 +43,17 @@ class CommentIn(BaseModel):
     def range_in_order(self) -> CommentIn:
         if self.end_line < self.start_line:
             raise ValueError("end_line must not be before start_line.")
+        # Both columns must be provided together or both absent.
+        if (self.start_col is None) != (self.end_col is None):
+            raise ValueError("start_col and end_col must both be provided or both omitted.")
+        # On a single line, end_col must be after start_col.
+        if (
+            self.start_col is not None
+            and self.end_col is not None
+            and self.start_line == self.end_line
+            and self.end_col <= self.start_col
+        ):
+            raise ValueError("end_col must be after start_col on a single line.")
         return self
 
 
@@ -55,6 +73,7 @@ class CommentOut(BaseModel):
     clamped: bool
     quote: str
     kind: Literal["text", "image"]
+    range: WordRange | None = None  # WO-009: exact words, when columns were given
 
 
 class ReplyOut(BaseModel):
@@ -66,6 +85,7 @@ class ReplyOut(BaseModel):
     updated_at: str
     html_url: str
     is_own: bool
+    range: WordRange | None = None
 
 
 class ThreadStatusOut(BaseModel):
@@ -92,6 +112,7 @@ class ThreadOut(BaseModel):
     is_own: bool
     replies: list[ReplyOut]
     status: ThreadStatusOut | None = None
+    range: WordRange | None = None
 
 
 class ThreadsResponse(BaseModel):
@@ -121,11 +142,13 @@ def create_comment(owner: str, repo: str, number: int, comment: CommentIn) -> Co
     hunks = parse_hunks(entry.patch) if entry.patch else []
     anchor = compute_anchor(comment.start_line, comment.end_line, hunks)
     text = compose_body(comment.quote, comment.kind, comment.body, anchor)
+    if comment.start_col is not None and comment.end_col is not None:
+        text += encode_marker(comment.start_line, comment.start_col, comment.end_line, comment.end_col)
     created = provider.create_comment(ref, comment.path, pr.head_sha, anchor, text)
     return CommentOut(
         id=created.id,
         author=created.author,
-        body=created.body,
+        body=strip_marker(created.body),
         created_at=created.created_at,
         html_url=created.html_url,
         path=created.path,
@@ -138,7 +161,16 @@ def create_comment(owner: str, repo: str, number: int, comment: CommentIn) -> Co
         clamped=anchor.clamped,
         quote=comment.quote,
         kind=comment.kind,
+        range=_word_range(created.body),
     )
+
+
+def _word_range(body: str) -> WordRange | None:
+    parsed = parse_marker(body)
+    if parsed is None:
+        return None
+    s, e = parsed["start"], parsed["end"]
+    return WordRange(start=(s[0], s[1]), end=(e[0], e[1]))
 
 
 def _thread_sort_key(t: ThreadOut) -> tuple:
@@ -188,7 +220,7 @@ def list_comment_threads(owner: str, repo: str, number: int, path: str) -> Threa
             outdated=t.outdated,
             author=t.author,
             author_avatar_url=t.author_avatar_url,
-            body=t.body,
+            body=strip_marker(t.body),
             created_at=t.created_at,
             updated_at=t.updated_at,
             html_url=t.html_url,
@@ -198,15 +230,17 @@ def list_comment_threads(owner: str, repo: str, number: int, path: str) -> Threa
                     id=r.id,
                     author=r.author,
                     author_avatar_url=r.author_avatar_url,
-                    body=r.body,
+                    body=strip_marker(r.body),
                     created_at=r.created_at,
                     updated_at=r.updated_at,
                     html_url=r.html_url,
                     is_own=r.is_own,
+                    range=_word_range(r.body),
                 )
                 for r in t.replies
             ],
             status=status_map.get(t.id),
+            range=_word_range(t.body),
         )
         for t in all_threads
         if t.path == path
@@ -229,16 +263,21 @@ class CommentBodyIn(BaseModel):
         return v
 
 
+class CommentEditIn(CommentBodyIn):
+    range: WordRange | None = Field(None, description="Word range to re-attach to the edited comment (WO-009)")
+
+
 def _reply_out(r) -> ReplyOut:
     return ReplyOut(
         id=r.id,
         author=r.author,
         author_avatar_url=r.author_avatar_url,
-        body=r.body,
+        body=strip_marker(r.body),
         created_at=r.created_at,
         updated_at=r.updated_at,
         html_url=r.html_url,
         is_own=r.is_own,
+        range=_word_range(r.body),
     )
 
 
@@ -263,11 +302,15 @@ def reply_to_thread(owner: str, repo: str, number: int, comment_id: int, reply: 
     response_model=ReplyOut,
     summary="Edit your own review comment; 403 not_own_comment for anyone else's, without calling GitHub (WO-007)",
 )
-def edit_comment(owner: str, repo: str, number: int, comment_id: int, change: CommentBodyIn) -> ReplyOut:
+def edit_comment(owner: str, repo: str, number: int, comment_id: int, change: CommentEditIn) -> ReplyOut:
     provider = get_provider()
     ref = PullRequestRef(owner=owner, repo=repo, number=number)
     _require_own(provider, ref, comment_id)
-    return _reply_out(provider.update_comment(ref, comment_id, change.body))
+    new_body = change.body
+    if change.range is not None:
+        s, e = change.range.start, change.range.end
+        new_body += encode_marker(s[0], s[1], e[0], e[1])
+    return _reply_out(provider.update_comment(ref, comment_id, new_body))
 
 
 @router.delete(

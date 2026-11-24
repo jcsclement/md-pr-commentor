@@ -1,0 +1,9 @@
+{
+  "number": 14,
+  "title": "Word-range comment e2e fixture (WO-009 AC-5..AC-9)",
+  "state": "open",
+  "author": "alice",
+  "base_sha": "abc0001000000000000000000000000000000000",
+  "head_sha": "abc0002000000000000000000000000000000000",
+  "html_url": "https://github.com/octo/handbook/pull/14"
+}
