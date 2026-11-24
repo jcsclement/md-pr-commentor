@@ -62,6 +62,38 @@ test("AC-5 (e2e) — word selection shows column range in composer anchor", asyn
   expect(await pending()).toEqual([]);
 });
 
+test("AC-4/AC-5 — a mid-word selection snaps to whole words in the quote, highlight and columns", async ({ page }) => {
+  await page.goto(PR14);
+  await expect(page.getByTestId("rendered-doc")).toBeVisible();
+  // Drag-select "ew int" (starts and ends mid-word) inside "New intro."
+  await page.evaluate(() => {
+    const p = [...document.querySelectorAll('[data-testid="rendered-doc"] p')].find((el) =>
+      el.textContent?.includes("New intro."),
+    )!;
+    const t = [...p.childNodes].find(
+      (n): n is Text => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").startsWith("New"),
+    )!;
+    const r = document.createRange();
+    r.setStart(t, 1);
+    r.setEnd(t, 7);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(r);
+  });
+  await page.locator('[data-testid="rendered-doc"]').dispatchEvent("mouseup");
+  // The visible selection itself widened to the words.
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("New intro");
+  await page.getByTestId("comment-fab").click();
+  await expect(page.getByTestId("composer-quote")).toHaveText("> New intro");
+  await expect(page.getByTestId("composer-anchor")).toHaveText("line 3, columns 1–9");
+  const pending = await page.evaluate(() => {
+    const h = (CSS as unknown as { highlights?: Map<string, Iterable<Range>> }).highlights?.get("mdprc-pending");
+    return h ? [...h].map((r) => r.toString()) : [];
+  });
+  expect(pending).toEqual(["New intro"]);
+  await page.getByRole("button", { name: "Cancel" }).click();
+});
+
 // ---------------------------------------------------------------------------
 // AC-6: post word-range comment → marks appear → reload → still there
 // ---------------------------------------------------------------------------

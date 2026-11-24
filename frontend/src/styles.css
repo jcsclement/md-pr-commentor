@@ -197,3 +197,6 @@ body { margin: 0; }
 .confirm-delete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; }
 .btn-danger { padding: 2px 10px; border-radius: 6px; border: 1px solid #cf222e; background: #cf222e; color: #fff;
   font: inherit; font-size: 12px; cursor: pointer; }
+
+/* Reply and "View on GitHub" sit on one line; keep them apart */
+.thread-card [data-testid="reply-open"] { margin-right: 12px; }
