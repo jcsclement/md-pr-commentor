@@ -91,6 +91,55 @@ function snapRight(sourceLine: string, col: number): number {
   return i + 1;
 }
 
+/** The text nodes of the block (the nearest element with a source-line range) that holds `node`, in order. */
+function blockTextNodes(node: Node, root: Element): Text[] {
+  const el = node instanceof Element ? node : node.parentElement;
+  const block = el?.closest("[data-line-start]") ?? root;
+  const scope = root.contains(block) ? block : root;
+  const nodes: Text[] = [];
+  const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n as Text);
+  return nodes;
+}
+
+/**
+ * The DOM range widened to whole words, so the quote, the pending highlight and the source columns all describe the
+ * same text (AC-4: "a selection that starts or ends mid-word extends to whole words"). Words may span inline elements
+ * (`co<strong>mm</strong>ent`); the range never leaves the block it starts / ends in.
+ */
+export function snapRangeToWords(range: Range, root: Element): Range {
+  const r = range.cloneRange();
+  if (r.startContainer.nodeType === Node.TEXT_NODE) {
+    const nodes = blockTextNodes(r.startContainer, root);
+    let i = nodes.indexOf(r.startContainer as Text);
+    let off = r.startOffset;
+    while (i >= 0) {
+      const data = nodes[i].data;
+      while (off > 0 && WORD_CHAR.test(data[off - 1])) off--;
+      const prev = nodes[i - 1];
+      if (off > 0 || !prev || !prev.data.length || !WORD_CHAR.test(prev.data[prev.data.length - 1])) break;
+      i -= 1;
+      off = prev.data.length;
+    }
+    if (i >= 0) r.setStart(nodes[i], off);
+  }
+  if (r.endContainer.nodeType === Node.TEXT_NODE) {
+    const nodes = blockTextNodes(r.endContainer, root);
+    let i = nodes.indexOf(r.endContainer as Text);
+    let off = r.endOffset;
+    while (i >= 0 && i < nodes.length) {
+      const data = nodes[i].data;
+      while (off < data.length && WORD_CHAR.test(data[off])) off++;
+      const next = nodes[i + 1];
+      if (off < data.length || !next || !next.data.length || !WORD_CHAR.test(next.data[0])) break;
+      i += 1;
+      off = 0;
+    }
+    if (i >= 0 && i < nodes.length) r.setEnd(nodes[i], off);
+  }
+  return r;
+}
+
 /** Rendered text content of block from its start up to (node, offset). */
 function textBefore(block: Element, node: Node, offset: number): string {
   let text = "";

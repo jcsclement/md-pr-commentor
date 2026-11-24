@@ -6,7 +6,7 @@ import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState 
 import { api, ApiError, type FileOut } from "../api";
 import { type LinkContext, renderMarkdown } from "../markdown/render";
 import { anchorFromImage, anchorFromSelection, type SourceAnchor } from "../markdown/selection";
-import { selectionToWordRange, setPendingHighlight } from "../markdown/wordRange";
+import { selectionToWordRange, setPendingHighlight, snapRangeToWords } from "../markdown/wordRange";
 import { applyHighlights, flashCommentMarks, type HighlightRange } from "../markdown/highlights";
 
 export interface CommentedRange {
@@ -172,6 +172,13 @@ export function DocumentPane({
   function onMouseUp() {
     if (state.kind !== "ready" || !articleRef.current || !onCompose) return;
     const selection = window.getSelection();
+    // Snap the selection itself to whole words first, so the quote, the pending highlight and the source columns
+    // all describe the same words (a mid-word drag used to quote the fragment but anchor the whole word).
+    if (selection && !selection.isCollapsed && selection.rangeCount > 0) {
+      const snapped = snapRangeToWords(selection.getRangeAt(0), articleRef.current);
+      selection.removeAllRanges();
+      selection.addRange(snapped);
+    }
     const anchor = anchorFromSelection(articleRef.current, selection, state.file.text);
     if (!anchor || !selection) {
       setFab(null);
