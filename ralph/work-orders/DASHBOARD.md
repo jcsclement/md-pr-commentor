@@ -1,6 +1,6 @@
 # Work order dashboard
 
-Generated 2026-11-24 10:44 UTC by `scripts/wo_dashboard.py` (offline: work order files only). Do not edit by hand; re-run `.\scripts\wo-dashboard.ps1`. Source of truth for the mapping: each work order's **Branch** and **PR** rows.
+Generated 2026-11-24 13:56 UTC by `scripts/wo_dashboard.py` (offline: work order files only). Do not edit by hand; re-run `.\scripts\wo-dashboard.ps1`. Source of truth for the mapping: each work order's **Branch** and **PR** rows.
 
 **11 in-review** · 11 work orders
 
@@ -34,7 +34,7 @@ Generated 2026-11-24 10:44 UTC by `scripts/wo_dashboard.py` (offline: work order
 | WO-008 | `ralph/20261122-wo006-008-007` | — | — | [#5](https://github.com/Giftlin2026/md-pr-commenter/pull/5) | — | — | — | 2 d open |
 | WO-009 | `ralph/20261123-wo009` | — | — | [#6](https://github.com/Giftlin2026/md-pr-commenter/pull/6) | — | — | — | 1 d open |
 | WO-010 | `ralph/20261123-wo010` | — | — | [#8](https://github.com/Giftlin2026/md-pr-commenter/pull/8) | — | — | — | 1 d open |
-| WO-011 | `ralph/20261123-wo011` | — | — | — | — | — | — | 1 d open |
+| WO-011 | `ralph/20261123-wo011` | — | — | [#10](https://github.com/Giftlin2026/md-pr-commenter/pull/10) | — | — | — | 1 d open |
 
 ## Factory metrics
 
@@ -43,4 +43,3 @@ No Ralph metrics ledger yet (`ralph/metrics/ledger.jsonl`, written by the loop d
 ## Mapping and consistency checks
 
 - **WO-001**: in review but no PR
-- **WO-011**: in review but no PR

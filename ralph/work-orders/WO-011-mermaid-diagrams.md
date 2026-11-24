@@ -5,7 +5,7 @@
 | **Id** | WO-011 |
 | **Status** | in-review |
 | **Branch** | `ralph/20261123-wo011` |
-| **PR** | — |
+| **PR** | Giftlin2026/md-pr-commenter#10 |
 | **Priority** | P1 |
 | **Size** | L |
 | **Source** | Product owner request in chat, 2026-11-23 ("the middle pane being able to show mermaid diagrams as diagrams and not as text"); design answers below |
