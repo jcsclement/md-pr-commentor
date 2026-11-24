@@ -4,14 +4,16 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.anchoring import compose_body, compute_anchor, encode_marker, parse_marker, strip_marker
 from app.api.prs import _is_markdown
+from app.auth.dependencies import get_session_provider
 from app.diff import parse_hunks
-from app.providers import ProviderError, PullRequestRef, get_provider
+from app.providers import ProviderError, PullRequestRef
+from app.providers.base import CodeHostProvider
 
 router = APIRouter(prefix="/api", tags=["comments"])
 
@@ -126,8 +128,9 @@ class ThreadsResponse(BaseModel):
     status_code=201,
     summary="Post a review comment on selected source lines (line comment inside the diff, file-level outside)",
 )
-def create_comment(owner: str, repo: str, number: int, comment: CommentIn) -> CommentOut:
-    provider = get_provider()
+def create_comment(
+    owner: str, repo: str, number: int, comment: CommentIn, provider: CodeHostProvider = Depends(get_session_provider)
+) -> CommentOut:
     ref = PullRequestRef(owner=owner, repo=repo, number=number)
     pr = provider.get_pull_request(ref)
     if comment.head_sha != pr.head_sha:
@@ -190,8 +193,9 @@ def _thread_sort_key(t: ThreadOut) -> tuple:
     response_model=ThreadsResponse,
     summary="List existing review comment threads on a Markdown file (WO-006 AC-2, WO-008 AC-2)",
 )
-def list_comment_threads(owner: str, repo: str, number: int, path: str) -> ThreadsResponse:
-    provider = get_provider()
+def list_comment_threads(
+    owner: str, repo: str, number: int, path: str, provider: CodeHostProvider = Depends(get_session_provider)
+) -> ThreadsResponse:
     ref = PullRequestRef(owner=owner, repo=repo, number=number)
     all_threads = provider.list_comments(ref)
 
@@ -292,9 +296,16 @@ def _require_own(provider, ref: PullRequestRef, comment_id: int) -> None:
     status_code=201,
     summary="Reply in a review thread (comment_id = the thread's root comment) (WO-007)",
 )
-def reply_to_thread(owner: str, repo: str, number: int, comment_id: int, reply: CommentBodyIn) -> ReplyOut:
+def reply_to_thread(
+    owner: str,
+    repo: str,
+    number: int,
+    comment_id: int,
+    reply: CommentBodyIn,
+    provider: CodeHostProvider = Depends(get_session_provider),
+) -> ReplyOut:
     ref = PullRequestRef(owner=owner, repo=repo, number=number)
-    return _reply_out(get_provider().reply(ref, comment_id, reply.body))
+    return _reply_out(provider.reply(ref, comment_id, reply.body))
 
 
 @router.patch(
@@ -302,8 +313,14 @@ def reply_to_thread(owner: str, repo: str, number: int, comment_id: int, reply: 
     response_model=ReplyOut,
     summary="Edit your own review comment; 403 not_own_comment for anyone else's, without calling GitHub (WO-007)",
 )
-def edit_comment(owner: str, repo: str, number: int, comment_id: int, change: CommentEditIn) -> ReplyOut:
-    provider = get_provider()
+def edit_comment(
+    owner: str,
+    repo: str,
+    number: int,
+    comment_id: int,
+    change: CommentEditIn,
+    provider: CodeHostProvider = Depends(get_session_provider),
+) -> ReplyOut:
     ref = PullRequestRef(owner=owner, repo=repo, number=number)
     _require_own(provider, ref, comment_id)
     new_body = change.body
@@ -319,8 +336,13 @@ def edit_comment(owner: str, repo: str, number: int, comment_id: int, change: Co
     response_class=Response,
     summary="Delete your own review comment; its replies stay, as on GitHub (WO-007)",
 )
-def delete_comment(owner: str, repo: str, number: int, comment_id: int) -> Response:
-    provider = get_provider()
+def delete_comment(
+    owner: str,
+    repo: str,
+    number: int,
+    comment_id: int,
+    provider: CodeHostProvider = Depends(get_session_provider),
+) -> Response:
     ref = PullRequestRef(owner=owner, repo=repo, number=number)
     _require_own(provider, ref, comment_id)
     provider.delete_comment(ref, comment_id)

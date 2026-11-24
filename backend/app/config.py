@@ -14,6 +14,13 @@ class Settings(BaseSettings):
     github_api_url: str = "https://api.github.com"
     observability_log: str = ""
 
+    # WO-010: GitHub OAuth App settings
+    github_oauth_client_id: str = ""
+    github_oauth_client_secret: str = ""
+    app_base_url: str = "http://localhost:5180"
+    session_ttl_hours: float = 8.0
+    allow_env_token: bool = False
+
 
 @lru_cache
 def get_settings() -> Settings:

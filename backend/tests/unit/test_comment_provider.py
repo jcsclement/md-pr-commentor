@@ -130,7 +130,7 @@ def test_fake_keeps_comments_in_memory():
     assert (a.start_line, a.line, a.subject_type) == (3, 4, "line")
     assert (b.line, b.subject_type) == (None, "file")
     assert b.id == a.id + 1
-    assert len(fake._comments) == 2
+    assert len(fake._state.comments) == 2
 
 
 def test_fake_unknown_pr_is_404():
