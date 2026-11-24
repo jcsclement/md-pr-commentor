@@ -42,6 +42,10 @@ _PR_FIXTURES: dict[tuple[str, str, int], tuple[str, str]] = {
     ("octo", "handbook", 13): ("pr_13.json", "pr_7_files.json"),
     # PR 14: clean PR for WO-009 e2e word-range comment tests (AC-5..AC-9).
     ("octo", "handbook", 14): ("pr_14.json", "pr_7_files.json"),
+    # PR 15: auth flow e2e fixture (WO-010 AC-7, AC-8): sign-in / return to PR / sign-out.
+    ("octo", "handbook", 15): ("pr_15.json", "pr_7_files.json"),
+    # PR 16: second-user edit guard e2e fixture (WO-010 AC-9): comment by fake-reviewer.
+    ("octo", "handbook", 16): ("pr_16.json", "pr_7_files.json"),
 }
 
 # Maps (owner, repo, number) → file-content fixture (path → text) or None
@@ -54,6 +58,8 @@ _FILE_CONTENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
     ("octo", "handbook", 12): "pr_7_file_content.json",
     ("octo", "handbook", 13): "pr_13_file_content.json",
     ("octo", "handbook", 14): "pr_7_file_content.json",
+    ("octo", "handbook", 15): "pr_7_file_content.json",
+    ("octo", "handbook", 16): "pr_7_file_content.json",
 }
 
 # Maps (owner, repo, number) → flat comments fixture or None (None = no existing comments)
@@ -66,6 +72,8 @@ _COMMENT_FIXTURES: dict[tuple[str, str, int], str | None] = {
     ("octo", "handbook", 12): "pr_12_comments.json",
     ("octo", "handbook", 13): "pr_13_comments.json",
     ("octo", "handbook", 14): None,
+    ("octo", "handbook", 15): None,
+    ("octo", "handbook", 16): "pr_16_comments.json",
 }
 
 # Maps (owner, repo, number) → thread status fixture or None (None = no status data)
@@ -78,6 +86,8 @@ _THREAD_STATUS_FIXTURES: dict[tuple[str, str, int], str | None] = {
     ("octo", "handbook", 12): None,
     ("octo", "handbook", 13): None,
     ("octo", "handbook", 14): None,
+    ("octo", "handbook", 15): None,
+    ("octo", "handbook", 16): None,
 }
 
 _ROUTE_PR = "/repos/{owner}/{repo}/pulls/{number}"

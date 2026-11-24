@@ -48,7 +48,7 @@ export interface CommentsPaneProps {
 }
 
 /** Deterministic initials-based avatar — no external requests. */
-function avatarDataUrl(login: string): string {
+export function avatarDataUrl(login: string): string {
   const initials = login.slice(0, 2).toUpperCase();
   const hue = [...login].reduce((h, c) => h + c.charCodeAt(0), 0) % 360;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="8" fill="hsl(${hue},45%,55%)"/><text x="8" y="12" text-anchor="middle" font-family="sans-serif" font-size="8" fill="white">${initials}</text></svg>`;

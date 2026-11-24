@@ -120,6 +120,12 @@ export interface ThreadsResponse {
   status_unavailable: string | null;
 }
 
+export interface MeOut {
+  login: string;
+  name: string;
+  avatar_url: string;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -149,6 +155,8 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 
 export const api = {
   health: () => request<Health>("/api/health"),
+  me: () => request<MeOut>("/api/auth/me"),
+  logout: () => request<void>("/api/auth/logout", { method: "POST" }),
   getPr: (url: string) => request<PrOut>(`/api/prs?url=${encodeURIComponent(url)}`),
   createComment: (owner: string, repo: string, number: number, comment: CommentIn) =>
     request<CommentOut>(`/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments`, {

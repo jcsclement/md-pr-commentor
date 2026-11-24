@@ -56,12 +56,12 @@ Verified 2026-11-23 on `main` (`85776ee`):
 | AC-5 | State-changing requests with a foreign `Origin` are 403 `cross_site_request`; same-origin and no-Origin requests pass | integration | ✅ |
 | AC-6 | No token, code, state or client secret appears in any API response, log line, observability record or the HTML/JS sent to the browser | integration (assert across responses + recorder) | ✅ |
 | AC-7 | Fake provider: `/api/auth/login` signs in as `fake-reviewer` (or `?as=`) without any network call | integration + e2e | ✅ |
-| AC-8 | Login screen when signed out (and the OAuth-not-configured message when it isn't set up); after sign-in the user lands back on the same PR link and file; header shows the user and Sign out; Sign out returns to the login screen; an expired session (401) brings the login screen back with the PR link kept | vitest (auth state) + e2e `e2e/auth.spec.ts` | |
-| AC-9 | Comments, replies, edits and deletes are attributed to the signed-in user (`is_own` per session); a second fake user can't edit the first user's comment (403) | integration + e2e | ✅ (backend) |
-| AC-10 | `README.md` and `backend/.env.example` explain registering the OAuth App (homepage + callback URL, scopes) and the new settings | review | |
+| AC-8 | Login screen when signed out (and the OAuth-not-configured message when it isn't set up); after sign-in the user lands back on the same PR link and file; header shows the user and Sign out; Sign out returns to the login screen; an expired session (401) brings the login screen back with the PR link kept | vitest (auth state) + e2e `e2e/auth.spec.ts` | ✅ |
+| AC-9 | Comments, replies, edits and deletes are attributed to the signed-in user (`is_own` per session); a second fake user can't edit the first user's comment (403) | integration + e2e | ✅ |
+| AC-10 | `README.md` and `backend/.env.example` explain registering the OAuth App (homepage + callback URL, scopes) and the new settings | review | ✅ |
 | AC-11 | Manual check (product owner): register the OAuth App, sign in with GitHub, post a comment on a real PR — it is attributed to the signed-in account; Sign out works | checklist in the PR description | |
-| AC-12 | Fast checks and e2e green; API docs regenerated | standard checks | |
-| AC-13 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` + `scripts\e2e.ps1` | |
+| AC-12 | Fast checks and e2e green; API docs regenerated | standard checks | ✅ |
+| AC-13 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` + `scripts\e2e.ps1` | ✅ |
 
 ## 5. Plan items for the Ralph loop
 

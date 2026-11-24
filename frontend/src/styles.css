@@ -200,3 +200,23 @@ body { margin: 0; }
 
 /* Reply and "View on GitHub" sit on one line; keep them apart */
 .thread-card [data-testid="reply-open"] { margin-right: 12px; }
+
+/* WO-010: login screen */
+.login-screen { display: flex; align-items: center; justify-content: center;
+  height: 100vh; background: #f6f8fa; }
+.login-card { background: #fff; border: 1px solid var(--border); border-radius: 8px;
+  padding: 40px 48px; max-width: 400px; width: 100%; text-align: center; }
+.login-title { font-size: 20px; margin: 0 0 8px; }
+.login-desc { font-size: 14px; color: var(--muted); margin: 0 0 20px; }
+.login-error { font-size: 13px; color: #82071e; background: #ffebe9; border: 1px solid #ff818266;
+  border-radius: 6px; padding: 8px 12px; margin-bottom: 16px; }
+.btn-signin { display: inline-block; padding: 8px 20px; background: #1f883d; color: #fff;
+  border-radius: 6px; text-decoration: none; font-size: 14px; font-weight: 500; }
+.btn-signin:hover { background: #1a7f37; }
+
+/* WO-010: signed-in user info in the header */
+.user-info { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.user-login { font-size: 13px; font-weight: 500; }
+.btn-signout { padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px;
+  background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.btn-signout:hover { background: #f6f8fa; }

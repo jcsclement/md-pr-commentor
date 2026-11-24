@@ -1,8 +1,10 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { api, ApiError, type CommentIn, type CommentOut, type FileOut, type Health, type PrOut, type ThreadOut, newRequestId } from "./api";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, ApiError, type CommentIn, type CommentOut, type FileOut, type PrOut, type ThreadOut, newRequestId } from "./api";
+import { useAuth } from "./auth/auth";
 import { useAutoRefresh } from "./hooks/useAutoRefresh";
-import { CommentsPane, type Draft, type PendingComment } from "./components/CommentsPane";
+import { CommentsPane, avatarDataUrl, type Draft, type PendingComment } from "./components/CommentsPane";
 import { DocumentPane, type FocusRange } from "./components/DocumentPane";
+import { LoginScreen } from "./components/LoginScreen";
 import { threadRange } from "./components/threadUtils";
 import { previewAnchor } from "./markdown/anchor";
 import { quoteFromBody } from "./markdown/highlights";
@@ -22,8 +24,7 @@ function groupByFolder(files: PrOut["markdown_files"]): [string, PrOut["markdown
 }
 
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null);
-  const [healthError, setHealthError] = useState<string | null>(null);
+  const { auth, signOut, handleUnauthorized } = useAuth();
   const [url, setUrl] = useState(() => new URLSearchParams(window.location.search).get("pr") ?? "");
   const [formError, setFormError] = useState<string | null>(null);
   const [pr, setPr] = useState<PrOut | null>(null);
@@ -46,9 +47,17 @@ export default function App() {
     () => new URLSearchParams(window.location.search).get("file"),
   );
 
-  useEffect(() => {
-    api.health().then(setHealth, (e: Error) => setHealthError(e.message));
-  }, []);
+  // Track whether the initial URL-driven PR load has been kicked off (avoid re-running on re-renders).
+  const prUrlLoadedRef = useRef(false);
+
+  // Helper: check for 401 and trigger sign-out with current path as the return destination.
+  function onApiError(err: unknown): boolean {
+    if (err instanceof ApiError && err.status === 401) {
+      handleUnauthorized(window.location.pathname + window.location.search);
+      return true;
+    }
+    return false;
+  }
 
   // Fetches a PR; sets state only in the promise callbacks (safe to call from an effect).
   function fetchPr(prUrl: string, isCurrent: () => boolean = () => true): Promise<void> {
@@ -64,6 +73,7 @@ export default function App() {
       },
       (e: unknown) => {
         if (!isCurrent()) return;
+        if (onApiError(e)) return;
         setPrError(e instanceof ApiError ? e.message : "An unexpected error occurred.");
         setPrLoading(false);
       },
@@ -78,14 +88,19 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (auth.status !== "signed_in") return;
+    if (prUrlLoadedRef.current) return;
     const prUrl = new URLSearchParams(window.location.search).get("pr");
-    if (!prUrl) return;
+    if (!prUrl) { prUrlLoadedRef.current = true; return; }
+    prUrlLoadedRef.current = true;
     let current = true;
     void fetchPr(prUrl, () => current);
     return () => {
       current = false;
     };
-  }, []); // mount only; fetchPr uses only stable setters
+    // fetchPr uses only stable setters; runs once after sign-in confirmed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.status]);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -303,6 +318,11 @@ export default function App() {
       }
     : undefined;
 
+  if (auth.status === "loading") return null;
+  if (auth.status === "signed_out") return <LoginScreen returnPath={auth.returnPath} />;
+
+  const { user } = auth;
+
   return (
     <div className="app">
       <header className="topbar">
@@ -316,13 +336,23 @@ export default function App() {
           />
           <button type="submit">Open</button>
         </form>
-        <span className="status" data-testid="backend-status">
-          {healthError
-            ? `Backend unreachable: ${healthError}`
-            : health
-              ? `${health.provider}${health.token_configured ? "" : " · no token"}`
-              : "…"}
-        </span>
+        <div className="user-info" data-testid="user-info">
+          <img
+            src={avatarDataUrl(user.login)}
+            alt={user.login}
+            width={20}
+            height={20}
+            className="thread-avatar"
+          />
+          <span className="user-login" data-testid="user-login">{user.login}</span>
+          <button
+            className="btn-signout"
+            data-testid="sign-out"
+            onClick={() => { void signOut(); }}
+          >
+            Sign out
+          </button>
+        </div>
       </header>
       {formError && (
         <div className="error" role="alert" data-testid="form-error">

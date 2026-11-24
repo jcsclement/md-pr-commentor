@@ -12,7 +12,7 @@ PR on GitHub as inline review comments, anchored to the source lines of the sele
 └───────────────┴──────────────────────────────────┴───────────────────┘
 ```
 
-Single-user, runs locally. Comments post as the owner of the GitHub token.
+Multi-user sign-in with GitHub. Each browser session is independent; comments are posted as whoever signed in.
 
 ## Stack
 
@@ -27,14 +27,28 @@ Single-user, runs locally. Comments post as the owner of the GitHub token.
 
 ```powershell
 .\scripts\setup.ps1          # backend venv + frontend npm install
-copy backend\.env.example backend\.env   # then put your token in GITHUB_TOKEN
+copy backend\.env.example backend\.env
 .\scripts\dev.ps1            # backend on :8010, frontend on :5180
 ```
 
-Token: a fine-grained personal access token with **Pull requests: Read and write** and **Contents: Read** on the
-repositories you review. It stays in `backend/.env` (git-ignored) and never reaches the browser.
+### OAuth App setup
 
-Without a token, set `PROVIDER=fake` to run against built-in sample PRs (this is what the tests use).
+Sign-in requires a GitHub OAuth App:
+
+1. Go to **GitHub → Settings → Developer settings → OAuth Apps → New OAuth App**.
+2. Set **Homepage URL** to `http://localhost:5180` (or your hosted URL).
+3. Set **Authorization callback URL** to `http://localhost:5180/api/auth/callback`.
+4. After creating the app, copy the **Client ID** and generate a **Client Secret**.
+5. Add both to `backend/.env`:
+   ```
+   GITHUB_OAUTH_CLIENT_ID=<your client id>
+   GITHUB_OAUTH_CLIENT_SECRET=<your client secret>
+   ```
+
+Without OAuth configured, set `PROVIDER=fake` to run against built-in sample PRs (this is what the tests use).
+
+For a quick local test without OAuth, set `ALLOW_ENV_TOKEN=true` and add a `GITHUB_TOKEN` (fine-grained PAT with
+**Pull requests: Read and write** and **Contents: Read**) — anonymous requests then fall back to that token.
 
 ## Checks
 
