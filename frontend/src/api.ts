@@ -162,10 +162,10 @@ export const api = {
       `/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments/${threadId}/replies`,
       { method: "POST", body: JSON.stringify({ body }) },
     ),
-  editComment: (owner: string, repo: string, number: number, commentId: number, body: string) =>
+  editComment: (owner: string, repo: string, number: number, commentId: number, body: string, range?: WordRangeOut | null) =>
     request<ReplyOut>(`/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments/${commentId}`, {
       method: "PATCH",
-      body: JSON.stringify({ body }),
+      body: JSON.stringify(range != null ? { body, range } : { body }),
     }),
   deleteComment: (owner: string, repo: string, number: number, commentId: number) =>
     request<void>(`/api/prs/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}/comments/${commentId}`, {

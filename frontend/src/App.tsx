@@ -5,6 +5,7 @@ import { CommentsPane, type Draft, type PendingComment } from "./components/Comm
 import { DocumentPane, type FocusRange } from "./components/DocumentPane";
 import { threadRange } from "./components/threadUtils";
 import { previewAnchor } from "./markdown/anchor";
+import { quoteFromBody } from "./markdown/highlights";
 import type { SourceAnchor } from "./markdown/selection";
 import { parsePrUrl } from "./prUrl";
 
@@ -173,9 +174,16 @@ export default function App() {
       fileThreads
         .map((t) => {
           const r = threadRange(t);
-          return r ? { id: t.id, start: r.start, end: r.end } : null;
+          if (!r) return null;
+          return {
+            id: t.id,
+            start: r.start,
+            end: r.end,
+            range: t.range ?? null,
+            quote: quoteFromBody(t.body) ?? undefined,
+          };
         })
-        .filter((r): r is { id: number; start: number; end: number } => r !== null),
+        .filter((r): r is NonNullable<typeof r> => r !== null),
     [fileThreads],
   );
   const threadIds = useMemo(() => new Set(fileThreads.map((t) => t.id)), [fileThreads]);
@@ -278,8 +286,8 @@ export default function App() {
           await api.replyToThread(prRef.owner, prRef.repo, prRef.number, threadId, body);
           await refreshThreadsAsync();
         },
-        edit: async (commentId: number, body: string) => {
-          await api.editComment(prRef.owner, prRef.repo, prRef.number, commentId, body);
+        edit: async (commentId: number, body: string, range?: import("./api").WordRangeOut | null) => {
+          await api.editComment(prRef.owner, prRef.repo, prRef.number, commentId, body, range);
           await refreshThreadsAsync();
         },
         remove: async (commentId: number) => {
@@ -424,6 +432,7 @@ export default function App() {
             composing={!!draft}
             commented={commentedRanges}
             focus={focus}
+            focusedCommentId={focusedCommentId}
             onCommentedBlockClick={(id) => {
               setFocusedCommentId(id);
               setFocusKey((k) => k + 1);

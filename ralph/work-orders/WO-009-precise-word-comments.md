@@ -53,13 +53,13 @@ Verified 2026-11-23 on `main` (`4adc2ab`):
 | AC-3 | `PATCH .../comments/{id}` accepts an optional `range` and re-appends the marker, so an edit keeps the word highlight | integration | ✅ |
 | AC-4 | Selecting part of a line maps to exact source (line, column) — snapped to whole words — for plain text, **bold**/*italic*, links, inline code, list items, table cells, code blocks, and selections spanning two lines and two blocks; a word repeated in the line maps to the selected occurrence | vitest `src/markdown/wordRange.test.ts` (jsdom) | ✅ |
 | AC-5 | The composer shows "line 12, columns 5–18" (or the multi-line form) and the selected words stay highlighted while typing (CSS highlight `mdprc-pending` holds exactly the selection); cleared on Comment / Cancel / Escape | vitest + e2e | ✅ (vitest; e2e pending WO-009-3) |
-| AC-6 | A posted comment marks exactly its words (`mark.md-comment-mark[data-comment-id]` text equals the selection) and the rest of the line is unmarked; after a reload the same words are marked (range read back from GitHub / the fake) | e2e `e2e/word-comments.spec.ts` | |
-| AC-7 | Ranges spanning inline formatting or two blocks produce several marks with the same `data-comment-id`; clicking any mark focuses the thread; clicking the thread card scrolls to and flashes the marks | vitest `src/markdown/highlights.test.ts` + e2e | |
-| AC-8 | Comments without a marker: a unique `> quote` in the commented lines is marked; otherwise the lines' blocks are tinted as before | vitest + e2e (fixture threads on a fake PR without markers) | |
-| AC-9 | Editing a comment keeps its word highlight; the marker never appears in the composer, the editor, the right-pane text or a rendered body | e2e | |
+| AC-6 | A posted comment marks exactly its words (`mark.md-comment-mark[data-comment-id]` text equals the selection) and the rest of the line is unmarked; after a reload the same words are marked (range read back from GitHub / the fake) | e2e `e2e/word-comments.spec.ts` | ✅ |
+| AC-7 | Ranges spanning inline formatting or two blocks produce several marks with the same `data-comment-id`; clicking any mark focuses the thread; clicking the thread card scrolls to and flashes the marks | vitest `src/markdown/highlights.test.ts` + e2e | ✅ |
+| AC-8 | Comments without a marker: a unique `> quote` in the commented lines is marked; otherwise the lines' blocks are tinted as before | vitest + e2e (fixture threads on a fake PR without markers) | ✅ |
+| AC-9 | Editing a comment keeps its word highlight; the marker never appears in the composer, the editor, the right-pane text or a rendered body | e2e | ✅ |
 | AC-10 | Manual check (product owner): on a real PR, comment on two words; GitHub shows a normal line comment with the quote (no visible marker); reloading the app marks only those two words | checklist in the PR description | |
-| AC-11 | Fast checks and e2e green; API docs regenerated | standard checks | |
-| AC-12 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) | |
+| AC-11 | Fast checks and e2e green; API docs regenerated | standard checks | ✅ |
+| AC-12 | Unit and integration tests listed in §7 exist, name the ACs they prove, are hermetic (AGENTS.md rule 3) and pass; lint is clean (rule 9) | `scripts\test.ps1` (lint, hermetic guardrails, unit, integration) + `scripts\e2e.ps1` (hermetic fixture) | ✅ |
 
 ## 5. Plan items for the Ralph loop
 

@@ -7,11 +7,14 @@ import { api, ApiError, type FileOut } from "../api";
 import { type LinkContext, renderMarkdown } from "../markdown/render";
 import { anchorFromImage, anchorFromSelection, type SourceAnchor } from "../markdown/selection";
 import { selectionToWordRange, setPendingHighlight } from "../markdown/wordRange";
+import { applyHighlights, flashCommentMarks, type HighlightRange } from "../markdown/highlights";
 
 export interface CommentedRange {
   id: number;
   start: number;
   end: number;
+  range?: { start: [number, number]; end: [number, number] } | null;
+  quote?: string;
 }
 
 export interface FocusRange {
@@ -37,10 +40,12 @@ export interface DocumentPaneProps {
   commented?: readonly CommentedRange[];
   /** Scroll to and flash these lines (e.g. after posting, or when a comment card is clicked). */
   focus?: FocusRange | null;
-  /** Called when a highlighted block is clicked. */
+  /** Called when a highlighted block or mark is clicked. */
   onCommentedBlockClick?: (commentId: number) => void;
   /** True while a draft comment is open; clears the pending word highlight when it becomes false. */
   composing?: boolean;
+  /** Id of the currently focused thread; used to scroll to and flash its marks when focus changes. */
+  focusedCommentId?: number | null;
 }
 
 type State = { kind: "idle" } | { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; file: FileOut };
@@ -70,6 +75,7 @@ export function DocumentPane({
   focus = null,
   onCommentedBlockClick,
   composing = false,
+  focusedCommentId = null,
 }: DocumentPaneProps) {
   const [state, setState] = useState<State>(() => (path ? { kind: "loading" } : { kind: "idle" }));
   const [changedOnly, setChangedOnly] = useState(false);
@@ -121,32 +127,32 @@ export function DocumentPane({
     return renderMarkdown(file.text, { changedLines: file.changed_lines, links });
   }, [state, owner, repo, number, prFiles]);
 
-  // Highlight blocks that have comments (AC-7).
+  // Apply word-range marks or block tint for every commented range (AC-6, AC-7, AC-8).
   useEffect(() => {
     const article = articleRef.current;
-    if (!article) return;
-    for (const el of article.querySelectorAll(".md-commented")) {
-      el.classList.remove("md-commented");
-      el.removeAttribute("data-comment-id");
-    }
-    for (const c of commented) {
-      for (const el of blocksIn(article, c.start, c.end)) {
-        el.classList.add("md-commented");
-        el.setAttribute("data-comment-id", String(c.id));
-      }
-    }
-  }, [html, commented]);
+    if (!article || state.kind !== "ready") return;
+    applyHighlights(article, commented as HighlightRange[], state.file.text);
+  }, [html, commented, state]);
 
-  // Scroll to and flash the focused lines.
+  // Scroll to and flash the focused comment's marks (or blocks as fallback).
   useEffect(() => {
     const article = articleRef.current;
     if (!article || !focus) return;
+    // Try marks first (word-range threads).
+    const firstMark = focusedCommentId != null ? flashCommentMarks(article, focusedCommentId) : null;
+    if (firstMark) {
+      firstMark.scrollIntoView({ block: "center", behavior: "smooth" });
+      const marksEls = article.querySelectorAll(`.md-comment-mark[data-comment-id="${focusedCommentId}"]`);
+      const timer = window.setTimeout(() => marksEls.forEach((el) => el.classList.remove("md-flash")), 1500);
+      return () => window.clearTimeout(timer);
+    }
+    // Fall back to block-level flash.
     const blocks = blocksIn(article, focus.start, focus.end);
     blocks[0]?.scrollIntoView({ block: "center", behavior: "smooth" });
     blocks.forEach((el) => el.classList.add("md-flash"));
     const timer = window.setTimeout(() => blocks.forEach((el) => el.classList.remove("md-flash")), 1500);
     return () => window.clearTimeout(timer);
-  }, [focus, html]);
+  }, [focus, focusedCommentId, html]);
 
   // Clear the pending word highlight when the composer is closed (AC-5).
   useEffect(() => {
@@ -205,6 +211,12 @@ export function DocumentPane({
     if (target instanceof HTMLImageElement && state.kind === "ready" && articleRef.current && onCompose) {
       const anchor = anchorFromImage(target, articleRef.current, state.file.text);
       if (anchor) placeFab(anchor, target.getBoundingClientRect(), null);
+      return;
+    }
+    // Clicking a word-range mark shows its comment (AC-7).
+    const mark = target.closest?.(".md-comment-mark");
+    if (mark && onCommentedBlockClick) {
+      onCommentedBlockClick(Number(mark.getAttribute("data-comment-id")));
       return;
     }
     // Clicking a commented block (without selecting text) shows its comment.
